@@ -9,7 +9,7 @@ interface Props {
 const { label, class: className } = Astro.props;
 ---
 
-<button type="button" class:list={['theme-toggle', 'invert-block', className]} aria-label={label} data-theme-toggle>
+<button type="button" class:list={['theme-toggle', 'invert-block', className]} aria-label={label} data-theme-toggle data-magnetic="inner">
   <Icon name="moon" size={16} class="theme-toggle__moon" />
   <Icon name="sun" size={16} class="theme-toggle__sun" />
 </button>

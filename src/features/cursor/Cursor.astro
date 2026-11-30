@@ -1,0 +1,147 @@
+---
+/**
+ * Custom cursor (desktop, fine pointer, motion allowed; driven by `cursor.ts`): a 6px dot that
+ * follows exactly and a reticle that trails it, inverted over the page (difference blend). States
+ * come from `data-cursor` on the hovered element (see `cursor.ts`). Purely decorative.
+ */
+interface Props {
+  labels: Readonly<Record<'view' | 'drag', string>>;
+}
+
+const { labels } = Astro.props;
+---
+
+<div class="cursor" aria-hidden="true" data-cursor-root data-label-view={labels.view} data-label-drag={labels.drag}>
+  <span class="cursor__ring" data-cursor-ring>
+    <span class="cursor__reticle"></span>
+    <span class="cursor__label" data-cursor-label></span>
+  </span>
+  <span class="cursor__dot" data-cursor-dot></span>
+</div>
+
+<style is:global>
+  .cursor {
+    display: none;
+  }
+
+  html.has-cursor .cursor {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+    pointer-events: none;
+    mix-blend-mode: difference;
+    opacity: 0;
+    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html.has-cursor .cursor[data-visible] {
+    opacity: 1;
+  }
+
+  html.has-cursor .cursor[data-state='hidden'],
+  html.has-cursor.sheet-open .cursor {
+    opacity: 0;
+  }
+
+  /* Native cursor off, except where typing or another control owns the pointer. */
+  html.has-cursor:not(.sheet-open)
+    :where(*:not(input, textarea, select, [contenteditable], [contenteditable] *, [data-cursor='hidden'], [data-cursor='hidden'] *)) {
+    cursor: none;
+  }
+
+  .cursor__dot,
+  .cursor__ring {
+    position: absolute;
+    top: 0;
+    left: 0;
+    will-change: transform;
+  }
+
+  .cursor__dot {
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    background: #fff;
+    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .cursor__ring {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+  }
+
+  /* A reticle rather than a ring: four 8px corner brackets, in the blueprint's line work. */
+  .cursor__reticle {
+    position: absolute;
+    inset: 0;
+    --c: #fff;
+    background:
+      linear-gradient(var(--c), var(--c)) top left / 8px 1px,
+      linear-gradient(var(--c), var(--c)) top left / 1px 8px,
+      linear-gradient(var(--c), var(--c)) top right / 8px 1px,
+      linear-gradient(var(--c), var(--c)) top right / 1px 8px,
+      linear-gradient(var(--c), var(--c)) bottom left / 8px 1px,
+      linear-gradient(var(--c), var(--c)) bottom left / 1px 8px,
+      linear-gradient(var(--c), var(--c)) bottom right / 8px 1px,
+      linear-gradient(var(--c), var(--c)) bottom right / 1px 8px;
+    background-repeat: no-repeat;
+    transition:
+      transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 0.25s linear;
+  }
+
+  .cursor__label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--bg);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+    transition:
+      opacity 0.25s linear,
+      transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .cursor[data-pressed] .cursor__reticle {
+    transform: scale(0.8);
+  }
+
+  .cursor[data-state='link'] .cursor__reticle {
+    transform: scale(1.5);
+  }
+
+  .cursor[data-state='link'] .cursor__dot,
+  .cursor[data-state='view'] .cursor__dot,
+  .cursor[data-state='drag'] .cursor__dot {
+    opacity: 0;
+  }
+
+  /* View / drag: a 96px ink stamp with a label (no blend, so it reads on both themes). */
+  .cursor[data-state='view'],
+  .cursor[data-state='drag'] {
+    mix-blend-mode: normal;
+  }
+
+  .cursor[data-state='view'] .cursor__reticle,
+  .cursor[data-state='drag'] .cursor__reticle {
+    --c: var(--ink);
+    background-color: var(--ink);
+    transform: scale(2.4);
+  }
+
+  .cursor[data-state='view'] .cursor__label,
+  .cursor[data-state='drag'] .cursor__label {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+</style>
