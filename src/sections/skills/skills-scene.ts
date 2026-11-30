@@ -1,6 +1,7 @@
 import { replayDecode, settleDecode } from '../../features/text-motion/text-motion';
 import type { SkillCategory } from '../../i18n/types';
 import { countTo } from '../../shared/motion/count-to';
+import { detachedContext, ownIn, pruneFinished } from '../../shared/motion/detached-context';
 import gsap, { EASE, ScrollTrigger } from '../../shared/motion/gsap';
 import type { PinnedControls, PinnedScene } from '../../shared/motion/pinned/pinned-section';
 import { STOP_COUNT } from './camera';
@@ -29,22 +30,6 @@ const INTRO_HURRY = 2.2;
 /** The AI strip has no grid columns ("Row *"): only its row lights up on the ruler. */
 const AI_ROW = PLACEMENT.ai[0][1];
 
-/**
- * One context per pinned mount, kept out of the caller's matchMedia context (built while that one
- * records). Nested, the outer revert would revert its tweens a second time after their own revert
- * and leave start states (opacity 0) on the static layout; detached, `dispose` reverts them once.
- */
-function detachedContext(scope: HTMLElement): gsap.Context {
-  let ctx: gsap.Context | null = null;
-  const create = () => {
-    ctx = gsap.context(() => {}, scope);
-  };
-  const recording = gsap.context(); // without a function: the context being recorded into, if any
-  if (recording) recording.ignore(create);
-  else create();
-  return ctx!;
-}
-
 /** Intro wave delay of a cell: a diagonal sweep from the sheet's top-left corner. */
 function cellWave(category: SkillCategory | undefined, slot: number): number {
   if (!category || !PLACEMENT[category]?.[slot]) return 0;
@@ -61,9 +46,10 @@ function cellWave(category: SkillCategory | undefined, slot: number): number {
  * as a diagonal wave and counting up, rulers, captions and viewfinder fading in) plays once the
  * preloader has revealed the page and the section comes into view.
  *
- * Every tween, including the ones started later from scroll, lives in one `gsap.context`, so
- * `dispose` (a mode switch) reverts them all and leaves no inline style, counted number or decoded
- * text behind: a static or swipe layout never shows a dimmed block.
+ * Every tween, including the ones started later from scroll, is recorded in one detached
+ * `gsap.context` that forgets finished tweens on each stop change (`pruneFinished`). `dispose` (a
+ * mode switch) reverts the live ones and clears what the finished ones wrote, so it leaves no inline
+ * style, counted number or decoded text behind: a static or swipe layout never shows a dimmed block.
  */
 export function createSkillsScene(root: HTMLElement, controls: PinnedControls, options: { readonly ready: Promise<void> }): PinnedScene {
   const q = (selector: string) => root.querySelector<HTMLElement>(selector);
@@ -71,7 +57,7 @@ export function createSkillsScene(root: HTMLElement, controls: PinnedControls, o
   const camera = createSkillsCamera(root);
   const panel = createSkillsPanel(root);
   const ctx = detachedContext(root);
-  const own = (build: () => void) => ctx.ignore(() => ctx.add(build));
+  const own = ownIn(ctx);
 
   const lens = q('[data-skills-lens]');
   const hint = q('[data-skills-hint]');
@@ -256,6 +242,8 @@ export function createSkillsScene(root: HTMLElement, controls: PinnedControls, o
   }
 
   function activate(stop: number): void {
+    // Every stop change records dozens of tweens: forget the finished ones first (dispose clears what they wrote).
+    pruneFinished(ctx);
     const prev = active;
     active = stop;
     const k = seriesOf(stop);
@@ -308,7 +296,7 @@ export function createSkillsScene(root: HTMLElement, controls: PinnedControls, o
       scanning = null;
       panel.dispose();
       resetLegend();
-      // Belt and braces for the tweens started from scroll: no inline style may outlive the mode.
+      // The revert skipped the finished tweens pruned from the context: no inline style may outlive the mode.
       const singles = [key, legend, lens, hint].filter((node) => node !== null);
       const fills = cells.flatMap(({ fill }) => (fill ? [fill] : []));
       gsap.set([...blocks, ...captions, ...furniture, ...cellEls, ...fills, ...rulerMarks, ...viewfinder, ...singles], {

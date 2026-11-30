@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { detachedContext } from '../../shared/motion/detached-context';
 import gsap, { ScrollTrigger } from '../../shared/motion/gsap';
 import type { PinnedControls, PinnedScene } from '../../shared/motion/pinned/pinned-section';
 import { createStepModel } from '../../shared/motion/pinned/step-model';
@@ -9,7 +10,16 @@ import { SKILL_SERIES } from './skills-model';
 import { createSkillsScene } from './skills-scene';
 import { barProgress } from './stage-geometry';
 
+// Spied, not replaced: lets a test read the scene's own context.
+vi.mock('../../shared/motion/detached-context', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../shared/motion/detached-context')>();
+  return { ...actual, detachedContext: vi.fn(actual.detachedContext) };
+});
+
 const MARKS = rulerMarks();
+/** Every element the scene writes to. */
+const TOUCHED =
+  '[data-block], [data-caption], [data-dimmable], [data-skills-key], [data-skills-legend], [data-cell], [data-cell-fill], [data-skills-panel], [data-skills-lens], [data-skills-cam], [data-skills-hint], [data-ruler-label], [data-ruler-tick], [data-ruler-hl], [data-vf-corner], [data-vf-tag-anchor], [data-vf-scan], [data-vf-tag], [data-bar-progress], [data-series], [data-row], [data-series-title], [data-spectrum], [data-spectrum-line], [data-legend-row], [data-meter-fill], [data-meter-track], [data-meter-lit]';
 const CATEGORIES = SKILL_SERIES.map((series) => series.category);
 /** Two cells per block are enough to tell the framed series from the rest. */
 const LEVELS = [95, 80];
@@ -430,9 +440,7 @@ describe('createSkillsScene', () => {
     leave();
     disposed = true;
 
-    const touched = all(
-      '[data-block], [data-caption], [data-dimmable], [data-skills-key], [data-skills-legend], [data-cell], [data-cell-fill], [data-skills-panel], [data-skills-lens], [data-skills-cam], [data-skills-hint], [data-ruler-label], [data-ruler-tick], [data-ruler-hl], [data-vf-corner], [data-vf-tag-anchor], [data-vf-scan], [data-vf-tag], [data-bar-progress], [data-series], [data-row], [data-series-title], [data-spectrum], [data-spectrum-line], [data-legend-row], [data-meter-fill], [data-meter-track], [data-meter-lit]',
-    );
+    const touched = all(TOUCHED);
     // Time passes: a tween the scene started and did not revert would now write its values.
     settle(touched);
     gsap.globalTimeline.getChildren(true, true, true).forEach((child) => child.progress(1));
@@ -445,6 +453,31 @@ describe('createSkillsScene', () => {
     expect(el('[data-skills-readout]').textContent).toBe('');
     expect(text(el('[data-skills-panel]'))).toBe(panelText);
     expect(text(el('[data-skills-legend]'))).toBe(legendText);
+  });
+
+  it('forgets finished tweens over a long session and still leaves no inline style once disposed', async () => {
+    const finishAll = () => gsap.globalTimeline.getChildren(true, true, true).forEach((child) => child.progress(1));
+    mount(Promise.resolve());
+    await Promise.resolve();
+    const ctx = vi.mocked(detachedContext).mock.results.at(-1)!.value as gsap.Context;
+    show(0);
+    intro().progress(1);
+    // 30 stop changes, about three laps of the 9 stops, each played to its end before the next.
+    const recorded: number[] = [];
+    for (let change = 1; change <= 30; change++) {
+      show(change % STOP_COUNT);
+      recorded.push((ctx.data as unknown[]).length);
+      finishAll();
+    }
+    // Steady state: a lap records no more than the one before it.
+    expect(recorded.slice(18, 27)).toEqual(recorded.slice(9, 18));
+    show(3); // left mid-flight
+    scene.dispose();
+    disposed = true;
+
+    const touched = all(TOUCHED);
+    finishAll();
+    expect(touched.filter((node) => inlineProps(node).length > 0).map((node) => `${node.tagName} ${inlineProps(node).join(',')}`)).toEqual([]);
   });
 
   it('stops lighting cells on hover once disposed', () => {
