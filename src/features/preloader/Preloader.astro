@@ -1,0 +1,326 @@
+---
+/**
+ * Loading screen, rendered as the first child of <body> so it covers the very first paint. It is
+ * drawn on the page's own blueprint: the frame's vertical hairlines, the nav hairline and their
+ * crosshairs, plus a rolling counter in the middle of the screen with a progress hairline under it,
+ * the HUD line (top left) and a status line that decodes through the load steps (top right). `preloader.ts` drives it; without JS or with reduced
+ * motion it is `display: none`. Decorative: the page underneath stays in the accessibility tree.
+ */
+import type { PreloaderCopy } from '../../i18n';
+import SiteLogo from '../../shared/ui/SiteLogo.astro';
+
+interface Props {
+  copy: PreloaderCopy;
+}
+
+const { copy } = Astro.props;
+const year = new Date().getFullYear();
+const ten = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+// Hundreds only ever show 0 or 1; tens and ones end on a repeated 0 so the roll never runs backwards.
+const columns = [['0', '1'], ten, ten];
+---
+
+<div class="preloader" aria-hidden="true" data-preloader>
+  <div class="preloader__panel" data-preloader-panel>
+    <div class="preloader__bar">
+      <span class="preloader__logo"><SiteLogo height={18} /></span>
+      <p class="hud-label preloader__hud">SMV / {copy.hud} — {year}</p>
+      <p
+        class="hud-label preloader__status"
+        data-preloader-status
+        data-step-fonts={copy.steps.fonts}
+        data-step-portrait={copy.steps.portrait}
+        data-step-layout={copy.steps.layout}
+        data-step-ready={copy.steps.ready}
+      >
+        {copy.steps.fonts}
+      </p>
+    </div>
+    <div class="preloader__center">
+      <div class="preloader__readout">
+        <div class="preloader__counter font-display">
+          {
+            columns.map((digits) => (
+              <span class="preloader__digit">
+                <span class="preloader__roll" data-preloader-roll>
+                  <span class="preloader__strip" data-preloader-strip>
+                    {digits.map((digit) => (
+                      <span>{digit}</span>
+                    ))}
+                  </span>
+                </span>
+              </span>
+            ))
+          }
+        </div>
+        <div class="preloader__meter">
+          <span class="preloader__track" data-preloader-track>
+            <span class="preloader__fill" data-preloader-fill></span>
+          </span>
+          <span class="hud-label preloader__scale" data-preloader-scale>000</span>
+          <span class="hud-label preloader__scale" data-preloader-scale>100%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  {/* Kept while the panel lifts: they sit exactly on the page's frame and nav lines. */}
+  <div class="preloader__grid" data-preloader-grid>
+    <span class="preloader__line preloader__line--left"></span>
+    <span class="preloader__line preloader__line--right"></span>
+    <span class="preloader__line preloader__line--nav"></span>
+    <span class="tick preloader__tick preloader__tick--left"></span>
+    <span class="tick preloader__tick preloader__tick--right"></span>
+  </div>
+</div>
+
+{/* Locale switch curtain (locale-curtain.ts): the same blueprint, wiping up before the browser navigates. */}
+<div class="curtain" aria-hidden="true" hidden data-locale-curtain>
+  <div class="preloader__bar">
+    <span class="preloader__logo"><SiteLogo height={18} /></span>
+  </div>
+  <div class="preloader__grid">
+    <span class="preloader__line preloader__line--left"></span>
+    <span class="preloader__line preloader__line--right"></span>
+    <span class="preloader__line preloader__line--nav"></span>
+    <span class="tick preloader__tick preloader__tick--left"></span>
+    <span class="tick preloader__tick preloader__tick--right"></span>
+  </div>
+</div>
+
+<script is:inline>
+  // While the preloader is up it owns the no-flash fail-safe: the page stays locked under it, and if
+  // the client bundle never runs, the hard cap shows the content and the overlay removes itself (CSS).
+  (function () {
+    var html = document.documentElement;
+    if (!html.classList.contains('js-motion') || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    html.classList.add('preloading');
+    clearTimeout(window.__motionFailsafe);
+    window.__motionFailsafe = setTimeout(function () {
+      html.classList.add('motion-failsafe');
+    }, 4500);
+  })();
+</script>
+
+<style>
+  .preloader {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.js-motion) .preloader {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+    }
+
+    /* Scripts never ran: the overlay fades away on its own at the hard cap. */
+    :global(html.motion-failsafe) .preloader {
+      animation: preloader-failsafe 0.5s ease forwards;
+    }
+  }
+
+  @keyframes preloader-failsafe {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  .curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  .preloader__panel {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    color: var(--ink);
+    pointer-events: auto;
+  }
+
+  /* Top band, exactly the nav bar's box: logo cell, HUD line, status line. */
+  .preloader__bar {
+    display: flex;
+    height: var(--nav-h);
+    align-items: center;
+    gap: 16px;
+    padding-right: 16px;
+  }
+
+  .preloader__logo {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    padding-inline: 16px;
+    border-right: 1px solid var(--line);
+  }
+
+  .preloader__hud {
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .preloader__status {
+    margin-left: auto;
+    color: var(--accent-ink);
+    white-space: nowrap;
+  }
+
+  /* The counter is the focal point: dead centre of the viewport, the meter hanging under it. */
+  .preloader__center {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .preloader__readout {
+    position: relative;
+  }
+
+  /* Huge counter: three masked digit columns that roll like the rail readout. */
+  .preloader__counter {
+    display: flex;
+    font-size: clamp(6rem, min(26vw, 34svh), 15rem);
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-strong);
+  }
+
+  .preloader__digit {
+    display: block;
+    height: 1em;
+    overflow: clip;
+    /* Room for the glyph's side bearings with the tight tracking. */
+    padding-inline: 0.02em;
+  }
+
+  .preloader__roll,
+  .preloader__strip {
+    display: block;
+  }
+
+  .preloader__strip > span {
+    display: block;
+    height: 1em;
+  }
+
+  /*
+   * Dimension line as wide as the counter: a hairline ticked at both ends whose fill draws left to
+   * right with the same value the digits chase (preloader.ts), scale labels under its ends.
+   */
+  .preloader__meter {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+
+  .preloader__track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .preloader__track::before,
+  .preloader__track::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 7px;
+    background: var(--muted);
+  }
+
+  .preloader__track::before {
+    left: 0;
+  }
+
+  .preloader__track::after {
+    right: 0;
+  }
+
+  .preloader__fill {
+    position: absolute;
+    inset: 0;
+    background: var(--ink-strong);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+
+  .preloader__scale {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .preloader__grid {
+    position: absolute;
+    inset: 0;
+  }
+
+  .preloader__line {
+    position: absolute;
+    background: var(--line);
+  }
+
+  .preloader__line--left,
+  .preloader__line--right {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+  }
+
+  .preloader__line--left {
+    left: max(0px, (100% - var(--frame-max)) / 2);
+  }
+
+  .preloader__line--right {
+    right: max(0px, (100% - var(--frame-max)) / 2);
+  }
+
+  .preloader__line--nav {
+    top: var(--nav-h);
+    left: 0;
+    right: 0;
+    height: 1px;
+  }
+
+  .preloader__tick {
+    top: calc(var(--nav-h) - 5px);
+  }
+
+  .preloader__tick--left {
+    left: calc(max(0px, (100% - var(--frame-max)) / 2) - 5px);
+  }
+
+  .preloader__tick--right {
+    right: calc(max(0px, (100% - var(--frame-max)) / 2) - 5px);
+  }
+
+  @media (min-width: 40rem) {
+    .preloader__logo {
+      padding-inline: 20px;
+    }
+  }
+
+  /* Narrow screens: the HUD line yields to the status line. */
+  @media (max-width: 30rem) {
+    .preloader__hud {
+      display: none;
+    }
+  }
+</style>
