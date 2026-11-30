@@ -151,7 +151,9 @@ describe('mountPinnedSection', () => {
     const removed = vi.spyOn(track, 'removeEventListener');
     mount();
     toggle(true); // happy-dom has no layout to activate the trigger by scrolling
+    expect(triggers()).toHaveLength(2); // the progress trigger and the ±1px holding trigger
     await leave();
+    expect(ScrollTrigger.getAll()).toEqual([]);
     expect(added).toHaveBeenCalled();
     expect(removed.mock.calls).toEqual(added.mock.calls);
     expect(scene.dispose).toHaveBeenCalledOnce();
@@ -162,6 +164,52 @@ describe('mountPinnedSection', () => {
     document.getElementById('s1')!.focus();
     controls!.scrollToStep(1);
     expect(lenis.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the unpinned layout when the scene factory throws, without throwing itself', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('scene factory failed');
+    expect(() => {
+      dispose = mountPinnedSection({
+        track,
+        stage,
+        weights: [1],
+        lenis: null,
+        query: QUERY,
+        scene: () => {
+          throw failure;
+        },
+      });
+    }).not.toThrow();
+    expect(track.hasAttribute('data-pinned')).toBe(false);
+    expect(track.hasAttribute('style')).toBe(false);
+    expect(triggers()).toEqual([]);
+    expect(error).toHaveBeenCalledWith(expect.any(String), failure);
+  });
+
+  it.each([
+    ['dispose', async () => dispose()],
+    ['a mode switch', async () => { setWidth(600); await settle(); }],
+  ])('reports a throwing scene dispose without throwing out of %s, and still removes its attributes', async (_, leave) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('scene dispose failed');
+    const uncaught: unknown[] = [];
+    const onError = (event: ErrorEvent) => uncaught.push(event.error);
+    window.addEventListener('error', onError);
+    scene.dispose.mockImplementation(() => {
+      throw failure;
+    });
+    mount();
+    toggle(true);
+    await expect(leave()).resolves.toBeUndefined();
+    window.removeEventListener('error', onError);
+    expect(uncaught).toEqual([]);
+    expect(error).toHaveBeenCalledWith(expect.any(String), failure);
+    expect(track.hasAttribute('data-pinned')).toBe(false);
+    expect(track.hasAttribute('data-pin-active')).toBe(false);
+    expect(html.hasAttribute(PIN_ENGAGED)).toBe(false);
+    expect(track.hasAttribute('style')).toBe(false);
+    expect(ScrollTrigger.getAll()).toEqual([]);
   });
 
   it('mounts a fresh scene when the mode comes back', async () => {

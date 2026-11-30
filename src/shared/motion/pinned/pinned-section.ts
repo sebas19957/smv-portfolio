@@ -1,10 +1,10 @@
 import type Lenis from 'lenis';
-import type { Dispose } from '../../lib/dispose';
+import { noop, type Dispose } from '../../lib/dispose';
 import gsap, { MQ, requestRefresh, ScrollTrigger } from '../gsap';
 import { stepOfTarget } from './step-focus';
 import { createStepModel, pinLength, stepScrollY, type StepModel, type StepPosition } from './step-model';
 
-/** Scroll distance of one weight unit, in vh. Shared default: a section overrides it with the `stepVh` option (Skills passes 48). */
+/** Scroll distance of one weight unit, in vh. Shared default: a section overrides it with the `stepVh` option. */
 export const PIN_STEP_VH = 80;
 /** Seconds the scrubbed progress lags behind the scroll. */
 export const PIN_SCRUB = 0.5;
@@ -22,16 +22,31 @@ function syncEngaged(): void {
   document.documentElement.toggleAttribute(PIN_ENGAGED, engaged);
 }
 
+/** Removes what the pinned mode put on the track (and its mirror on `<html>`). */
+function unpin(track: HTMLElement): void {
+  track.removeAttribute('data-pinned');
+  track.removeAttribute('data-pin-active');
+  syncEngaged();
+  track.style.removeProperty('--pin-length');
+  if (!track.style.length) track.removeAttribute('style'); // browsers keep an empty style="" otherwise
+}
+
 export interface PinnedControls {
   readonly model: StepModel;
   /** Scrolls to the start of `step` (Lenis when available). No-op while the scene is being built and after the mode exits. */
   scrollToStep(step: number, options?: { readonly immediate?: boolean }): void;
 }
 
+/**
+ * `render` and `measure` run with the mode's matchMedia context current (GSAP runs tween and
+ * ScrollTrigger callbacks inside the context that created them), so a tween they create directly is
+ * recorded there and grows it for the whole mode. Scenes create their tweens through their own
+ * detached context instead (`detachedContext` and `ownIn` from `shared/motion/detached-context`).
+ */
 export interface PinnedScene {
-  /** Called on every scrubbed frame. */
+  /** Called on every scrubbed frame, with the matchMedia context current. */
   render(progress: number, position: StepPosition): void;
-  /** Called after each ScrollTrigger refresh, before the redraw. */
+  /** Called after each ScrollTrigger refresh, before the redraw, with the matchMedia context current. */
   measure?(): void;
   /** Must clear every inline style the scene wrote (and revert its own tweens). */
   readonly dispose: Dispose;
@@ -40,7 +55,11 @@ export interface PinnedScene {
 export interface PinnedSectionOptions {
   /** `[data-pin-track]`: gets `data-pinned`, `--pin-length` and `data-pin-active` (mirrored on `<html>` as `PIN_ENGAGED`). */
   readonly track: HTMLElement;
-  /** `[data-pin-stage]`: direct child of the track, made sticky by pinned.css. */
+  /**
+   * `[data-pin-stage]`: the track's first in-flow child, made sticky by pinned.css. The track has no
+   * padding or border: the scroll range assumes the stage's top is the track's top and that the
+   * track is exactly its scroll length taller than the stage.
+   */
   readonly stage: HTMLElement;
   readonly weights: readonly number[];
   readonly lenis: Lenis | null;
@@ -55,7 +74,9 @@ export interface PinnedSectionOptions {
  * Pins `stage` with CSS sticky inside a `track` grown by the steps' scroll length, and feeds the
  * scene a scrubbed progress read by ScrollTrigger (no ScrollTrigger pin, no snap). Focus landing
  * in another step (`[data-pin-step]`) jumps there. Leaving the query's mode disposes the scene
- * and removes every attribute, inline style and listener the controller added.
+ * and removes every attribute, inline style and listener the controller added. A scene factory or
+ * dispose that throws is logged, never rethrown: the section is left unpinned, the rest of the page
+ * still boots, and other sections reverting on the same media change still do.
  */
 export function mountPinnedSection(options: PinnedSectionOptions): Dispose {
   const { track, stage, lenis } = options;
@@ -77,7 +98,15 @@ export function mountPinnedSection(options: PinnedSectionOptions): Dispose {
       },
     };
 
-    const scene = options.scene(controls);
+    let scene: PinnedScene;
+    try {
+      scene = options.scene(controls);
+    } catch (error) {
+      // The section stays readable in its unpinned layout, and the rest of the page still boots.
+      unpin(track);
+      console.error('[pinned-section] the scene failed to mount; the section stays unpinned', error);
+      return noop;
+    }
     const proxy = { p: 0 };
     const draw = () => scene.render(proxy.p, model.locate(proxy.p));
     const stuckTop = () => parseFloat(getComputedStyle(stage).top) || 0;
@@ -144,13 +173,15 @@ export function mountPinnedSection(options: PinnedSectionOptions): Dispose {
       trigger = null;
       track.removeEventListener('focusin', onFocusIn);
       track.removeEventListener('focusout', onFocusOut);
-      scene.dispose();
-      track.removeAttribute('data-pinned');
-      track.removeAttribute('data-pin-active');
-      syncEngaged();
-      track.style.removeProperty('--pin-length');
-      if (!track.style.length) track.removeAttribute('style'); // browsers keep an empty style="" otherwise
-      requestRefresh();
+      // Never throws: other pinned sections revert on the same media change.
+      try {
+        scene.dispose();
+      } catch (error) {
+        console.error('[pinned-section] the scene failed to dispose; the section is unpinned anyway', error);
+      } finally {
+        unpin(track);
+        requestRefresh();
+      }
     };
   });
 
