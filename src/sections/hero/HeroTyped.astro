@@ -19,8 +19,8 @@ const { tagline, fixed, phrases } = Astro.props;
 const [first = ''] = phrases;
 ---
 
-<div class="lines" data-reveal>
-  <p class="lines__fixed">{fixed}</p>
+<div class="lines" data-hero-item>
+  <p class="lines__fixed" data-hero-decode>{fixed}</p>
   <p class="typed" data-typed>
     <span class="sr-only">{tagline}</span>
     <span class="typed__line" aria-hidden="true">

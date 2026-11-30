@@ -1,6 +1,6 @@
-import gsap from 'gsap';
 import type { NameContext, NameMotion } from './hero-name';
 import { groupByBaseline, percentReadout } from './name-motion';
+import gsap from '../../shared/motion/gsap';
 
 /**
  * Variant "a" timing (s / px). Draws reuse the section choreography of `reveal.ts` (rules draw in

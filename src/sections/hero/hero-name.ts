@@ -1,6 +1,6 @@
-import gsap from 'gsap';
 import type { IntroClock } from '../../features/intro/intro';
 import { noop, type Dispose } from '../../shared/lib/dispose';
+import gsap from '../../shared/motion/gsap';
 import { cellBoxes, parseNameVariant, type NameVariant } from './name-motion';
 import { createOdometer } from './name-odometer';
 import { createSpecimen } from './name-specimen';
@@ -91,7 +91,8 @@ function unlockCells(h1: HTMLElement, chars: readonly HTMLElement[]): void {
 /**
  * Hero name motion. Picks the treatment from `?name=a|b|c` (default "a"), waits (hidden, capped)
  * for the display face so nothing ever plays in the fallback font, locks the letters into cells and
- * plays the treatment's entrance (registered with the intro clock, so early input fast-forwards it).
+ * plays the treatment's entrance once the intro starts (the preloader revealing the page); it is
+ * registered with the intro clock, so early input fast-forwards it.
  * Once settled the treatment's constant life runs, paused while the name is off-screen or the tab
  * is hidden. Reduced motion keeps the plain, static name.
  * Must run before the reveal controller releases the no-flash guard (start states first).
@@ -120,6 +121,7 @@ export function initHeroName(intro: IntroClock): HeroName {
     let ready = false;
     let visible = true;
     let started = false;
+    let disposed = false;
     let raf = 0;
 
     const sync = () => {
@@ -146,15 +148,19 @@ export function initHeroName(intro: IntroClock): HeroName {
         ready = true;
         sync();
       });
-      intro.register(entrance);
-      // One frame laid out in the loaded face while still hidden, so the lock is never seen.
-      raf = requestAnimationFrame(
-        () =>
-          (raf = requestAnimationFrame(() => {
-            gsap.set(h1, { clearProps: 'visibility' });
-            entrance.play();
-          })),
-      );
+      // Locked while still hidden (under the preloader); it plays once the intro starts, after one
+      // frame laid out in the loaded face, so the lock is never seen.
+      void intro.started.then(() => {
+        if (disposed) return;
+        raf = requestAnimationFrame(
+          () =>
+            (raf = requestAnimationFrame(() => {
+              gsap.set(h1, { clearProps: 'visibility' });
+              entrance.play();
+              intro.register(entrance);
+            })),
+        );
+      });
     };
     const fontTimer = window.setTimeout(start, NAME_FONT_TIMEOUT * 1000);
     void loadFace(h1).then(start);
@@ -176,6 +182,7 @@ export function initHeroName(intro: IntroClock): HeroName {
 
     return () => {
       started = true;
+      disposed = true;
       window.clearTimeout(fontTimer);
       cancelAnimationFrame(raf);
       io.disconnect();

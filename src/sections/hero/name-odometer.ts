@@ -1,6 +1,6 @@
-import gsap from 'gsap';
 import type { NameContext, NameMotion } from './hero-name';
 import { countUpGlyphs, rollColumn, wordOrder } from './name-motion';
+import gsap from '../../shared/motion/gsap';
 
 /**
  * Variant "b" timing (s). The entrance lands like the rail's counter digits (fast out, long settle);

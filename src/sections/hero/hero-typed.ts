@@ -1,6 +1,6 @@
-import gsap from 'gsap';
 import { noop, type Dispose } from '../../shared/lib/dispose';
 import { createTypedPlayer, typedSteps, type TypedStep } from './typed-sequence';
+import gsap from '../../shared/motion/gsap';
 
 /** Beat between the name settling and the first keystroke, in ms. */
 export const TYPED_START_DELAY = 260;

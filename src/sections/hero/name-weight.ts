@@ -1,6 +1,6 @@
-import gsap from 'gsap';
 import type { NameContext, NameMotion } from './hero-name';
 import { weightAxes, WEIGHT_REST } from './name-motion';
+import gsap from '../../shared/motion/gsap';
 
 /**
  * Variant "c" timing (s). Archivo is variable on weight (100–900) and width (62–125%); the cells keep

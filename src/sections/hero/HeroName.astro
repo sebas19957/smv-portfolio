@@ -41,10 +41,13 @@ const split = splitName(lines);
 
 <style>
   /* The overlay of variant "a" sits behind the letters, inside the heading's own stacking context. */
+  /* Display size set by the hero (`--hero-name-size`): the name dominates the frame. */
   .name {
     --name-ink: var(--ink-strong);
     position: relative;
     isolation: isolate;
+    max-width: none;
+    font-size: var(--hero-name-size, 2.25rem);
   }
 
   .name__line {
