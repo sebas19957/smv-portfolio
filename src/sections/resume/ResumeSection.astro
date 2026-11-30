@@ -50,9 +50,8 @@ const experience = profile.experience.flatMap((fact) => {
 
   <SubBar index={`${sectionIndex('resume')}.2`} label={resume.educationHeading} aside={pad2(resume.education.length)} />
   <ol
-    class="hairline-grid resume__education"
+    class="hairline-grid hairline-cells resume__education"
     style={`--education-cols: ${Math.min(resume.education.length, 3)}`}
-    data-reveal-group
   >
     {
       resume.education.map((item, i) => (

@@ -1,0 +1,14 @@
+/*
+ * Filtered collections (see `collection-filter.ts`). Items filtered out leave the layout through
+ * this attribute rather than `hidden`, whose `display: none !important` would stop Flip from
+ * showing a leaving item while it fades out. The scope is the containing block of the leaving
+ * items Flip lifts out of the flow, and its rows never stretch while its height is eased.
+ */
+[data-filter-scope] {
+  position: relative;
+  align-content: start;
+}
+
+[data-filter-scope] > [data-filter-tags][data-filter-out] {
+  display: none;
+}

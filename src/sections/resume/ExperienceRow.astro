@@ -18,32 +18,35 @@ const lists = [
 ];
 ---
 
-<article class:list={['experience', `accent-${fact.accent}`]} data-reveal>
+<article class:list={['experience', `accent-${fact.accent}`]} data-experience>
   <span class="experience__bar" aria-hidden="true"></span>
   <div class="experience__meta">
-    <div class="experience__head">
-      <span class="hud-label num-badge">{index}</span>
-      <p class="hud-label experience__period text-faint">{entry.period}</p>
-    </div>
-    <div class="cell-pad experience__body">
-      <h4 class="title-card">{entry.position}</h4>
-      <p class="hud-label experience__company">
-        {fact.company}<span class="text-faint"> · {fact.location}</span>
-      </p>
-      {entry.description && <p class="body-copy experience__description">{entry.description}</p>}
-      <div class="experience__chips">
-        {fact.current && <span class="chip" data-tone="status">{presentLabel}</span>}
-        {fact.tech.map((chip) => <TechChip label={chip.label} tech={chip.tech} />)}
+    <div class="experience__sticky">
+      <span class="experience__progress" aria-hidden="true" data-experience-progress></span>
+      <div class="experience__head">
+        <span class="hud-label num-badge" data-experience-index>{index}</span>
+        <p class="hud-label experience__period text-faint" data-experience-decode>{entry.period}</p>
+      </div>
+      <div class="cell-pad experience__body">
+        <h4 class="title-card" data-experience-role>{entry.position}</h4>
+        <p class="hud-label experience__company" data-experience-decode>
+          {fact.company}<span class="text-faint"> · {fact.location}</span>
+        </p>
+        {entry.description && <p class="body-copy experience__description" data-experience-fade>{entry.description}</p>}
+        <div class="experience__chips" data-experience-chips>
+          {fact.current && <span class="chip" data-tone="status">{presentLabel}</span>}
+          {fact.tech.map((chip) => <TechChip label={chip.label} tech={chip.tech} />)}
+        </div>
       </div>
     </div>
   </div>
   {
     lists.map((list) => (
       <div class="cell-pad experience__list-cell">
-        <p class="hud-label text-faint">{list.label}</p>
+        <p class="hud-label text-faint" data-experience-decode>{list.label}</p>
         <ul class="experience__list">
           {list.items.map((item) => (
-            <li class="experience__item">{item}</li>
+            <li class="experience__item" data-experience-item>{item}</li>
           ))}
         </ul>
       </div>
@@ -144,9 +147,39 @@ const lists = [
     }
   }
 
+  /* Reading progress along the meta column's inner edge (wide screens only, see below). */
+  .experience__progress {
+    display: none;
+  }
+
   @media (min-width: 64rem) {
     .experience {
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    /*
+     * The meta column (index, dates, role, company, chips) stays stuck below the nav and the
+     * section eyebrow while its row's lists scroll past. Its cell keeps stretching to the row's
+     * height, so the paper behind it never opens onto the grid lines.
+     */
+    .experience__sticky {
+      position: sticky;
+      top: var(--stuck-top);
+    }
+
+    /* Drawn over the column rule; it waits at zero (no JS or reduced motion: never drawn). */
+    .experience__progress {
+      display: block;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: -1px;
+      z-index: 1;
+      width: 2px;
+      background: var(--app);
+      transform: scaleY(0);
+      transform-origin: 50% 0;
+      pointer-events: none;
     }
   }
 </style>

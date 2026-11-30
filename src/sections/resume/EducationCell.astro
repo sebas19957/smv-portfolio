@@ -16,10 +16,10 @@ const ICON: Record<EducationCategory, IconName> = {
 };
 ---
 
-<li class="education cell-pad" data-reveal>
+<li class="education cell-pad" data-education>
   <div class="education__top">
     <span class="icon-box"><Icon name={ICON[item.category]} size={20} /></span>
-    <span class="hud-label text-faint">{index}</span>
+    <span class="hud-label text-faint" data-education-index>{index}</span>
   </div>
   <div class="education__chips">
     <span class="chip" data-tone="status">{categoryLabel}</span>
