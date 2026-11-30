@@ -1,0 +1,10 @@
+/*
+ * Pinned sections (mountPinnedSection): while `data-pinned` is set the track grows by
+ * `--pin-length` and the stage sticks below the nav. No pin spacer and no transforms: CSS sticky only.
+ */
+[data-pin-track][data-pinned] { position: relative; height: calc(100svh - var(--stuck-top) + var(--pin-length, 0px)); }
+/* `clip`, not `hidden`: the stage must not be a scroll container that focus can scroll out of place. */
+[data-pin-track][data-pinned] > [data-pin-stage] { position: sticky; top: var(--stuck-top); height: calc(100svh - var(--stuck-top)); overflow: clip; }
+/* `clip` makes no formatting context, so a block stage becomes flow-root to keep a first child's top
+   margin from collapsing through it. Zero specificity: a section's own display (grid, flex) still wins. */
+:where([data-pin-track][data-pinned] > [data-pin-stage]) { display: flow-root; }
