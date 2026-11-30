@@ -36,6 +36,8 @@
   --invert-fg: #f2f1ee;
   --danger: #b3261e;
   --scanline: #10101408;
+  /* Opaque twin of --line over --bg: overlapping hairlines drawn with it never darken. */
+  --line-solid: color-mix(in srgb, var(--ink) 16%, var(--bg));
   color-scheme: light;
 
   --font-display: "Archivo Variable", system-ui, sans-serif;
@@ -45,6 +47,8 @@
   /* Layout constants shared with the scroll rail controller (NAV_H = 48). */
   --nav-h: 48px;
   --frame-max: 1280px;
+  /* Sticky content clears the nav and a stuck section eyebrow (its 42.5px band, rounded up). */
+  --stuck-top: calc(var(--nav-h) + 43px);
 
   /* Motion curves used by the reference (Tailwind defaults). */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
@@ -67,6 +71,7 @@
   --invert-fg: #0b0b0c;
   --danger: #ff6259;
   --scanline: #ffffff06;
+  --line-solid: color-mix(in srgb, var(--ink) 15%, var(--bg));
   color-scheme: dark;
 }
 
@@ -87,6 +92,7 @@
     --invert-fg: #0b0b0c;
     --danger: #ff6259;
     --scanline: #ffffff06;
+    --line-solid: color-mix(in srgb, var(--ink) 15%, var(--bg));
     color-scheme: dark;
   }
 }
@@ -113,6 +119,13 @@ html.theme-anim {
 
 html.theme-anim body * {
   transition-duration: 0s !important;
+}
+
+/* View Transition theme switch: the new theme opens as a circle (animated by theme.ts), no crossfade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* Per-item accent pairs (fill + readable ink) used by cards, badges and chips. */

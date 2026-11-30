@@ -1,17 +1,14 @@
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import type { Dispose } from '../../shared/lib/dispose';
+import gsap, { DUR, EASE, MQ, STAGGER, ScrollTrigger } from '../../shared/motion/gsap';
+import { decode, revealChars, revealLines, type TextMotion } from '../text-motion/text-motion';
 
-gsap.registerPlugin(ScrollTrigger);
-
-/** Reveal presets (blur + fade + 28px rise) shared with the filters. */
-export const REVEAL_FROM: gsap.TweenVars = { autoAlpha: 0, y: 28, filter: 'blur(8px)' };
+/** Block reveal presets (fade + 24px rise, no blur). */
+export const REVEAL_FROM: gsap.TweenVars = { autoAlpha: 0, y: 24 };
 export const REVEAL_TO: gsap.TweenVars = {
   autoAlpha: 1,
   y: 0,
-  filter: 'blur(0px)',
-  duration: 0.9,
-  ease: 'power3.out',
+  duration: DUR.reveal,
+  ease: EASE.out,
   overwrite: true,
   clearProps: 'all',
 };
@@ -28,74 +25,112 @@ export function revealFrom(el: Element): gsap.TweenVars {
   return /^H[1-6]$/.test(el.tagName) ? HEADING_REVEAL_FROM : REVEAL_FROM;
 }
 
-/** Max left→right stagger across a grid row, in seconds. */
-export const GROUP_STAGGER = 0.18;
-
 declare global {
   interface Window {
     __motionFailsafe?: number;
   }
 }
 
+export interface RevealOptions {
+  /** Triggers and text splits wait for this (the preloader's `revealed`); start states do not. */
+  readonly ready: Promise<void>;
+}
+
 /**
- * Scroll reveals (port of the reference choreography):
- * - `[data-choreo]` sections: rule draws from the left, eyebrow rises, corner ticks pop.
- * - `[data-reveal]` blocks rise individually at `top 85%`.
- * - `[data-reveal-group]` grids: each cell at `top 88%`, delayed by its x position (0 → 0.18s).
- * Triggers fire once. The CSS no-flash guard is released as soon as start states are applied.
+ * Section choreography: every `[data-choreo]` section is drawn like a plan when it enters:
+ * 1. the full-bleed rule draws left → right and the sticky eyebrow's band wipes in with it;
+ * 2. the frame crosshairs register (rotate 90° → 0°, scale 0 → 1);
+ * 3. the eyebrow's mono labels decode;
+ * 4. its `h2.heading-xl` rises letter by letter out of masked lines, then the accent word's color wipes in;
+ * 5. its `.lead` paragraphs rise line by line.
  */
-export function initReveals(): Dispose {
+function choreograph(section: HTMLElement, ready: Promise<void>, motions: TextMotion[]): gsap.core.Timeline {
+  const rule = section.querySelector<HTMLElement>('[data-draw-rule]');
+  const ticks = section.querySelectorAll<HTMLElement>('[data-draw-tick]');
+  const eyebrow = section.querySelector<HTMLElement>('[data-draw-eyebrow]');
+  const labels = eyebrow ? [...eyebrow.querySelectorAll<HTMLElement>('p')] : [];
+
+  if (rule) gsap.set(rule, { scaleX: 0 });
+  if (ticks.length) gsap.set(ticks, { rotate: 90, scale: 0 });
+  if (eyebrow) gsap.set(eyebrow, { clipPath: 'inset(0% 100% 0% 0%)' });
+  const decoders = labels.map((label) => decode(label, { scrollTrigger: false, after: ready }));
+  motions.push(...decoders);
+
+  const tl = gsap.timeline({ paused: true });
+  if (rule) tl.to(rule, { scaleX: 1, duration: DUR.reveal, ease: EASE.inOut, clearProps: 'transform' }, 0);
+  if (eyebrow) tl.to(eyebrow, { clipPath: 'inset(0% 0% 0% 0%)', duration: DUR.reveal, ease: EASE.inOut, clearProps: 'clipPath' }, 0);
+  if (ticks.length) {
+    tl.to(ticks, { rotate: 0, scale: 1, duration: DUR.base, ease: EASE.out, stagger: STAGGER.items, clearProps: 'transform' }, 0.3);
+  }
+  decoders.forEach((decoder, i) => tl.call(() => decoder.play(), undefined, 0.35 + i * STAGGER.items));
+
+  section.querySelectorAll<HTMLElement>('h2.heading-xl[data-reveal]').forEach((heading) => {
+    motions.push(revealChars(heading, { after: ready }));
+  });
+  section.querySelectorAll<HTMLElement>('.lead[data-reveal]').forEach((lead) => {
+    motions.push(revealLines(lead, { after: ready, scrollTrigger: { start: 'top 88%' } }));
+  });
+  return tl;
+}
+
+/**
+ * Scroll reveals:
+ * - `[data-choreo]` sections: the construction sequence above, once, at `top 88%`;
+ * - `[data-reveal]` blocks fade and rise 24px at `top 85%`;
+ * - `[data-reveal-group]` grids reveal in batches (`ScrollTrigger.batch`) one `items` stagger apart.
+ * Start states are applied right away and the CSS no-flash guard released; the triggers (and the
+ * text splits, which also wait for the web fonts) only arm once `ready` resolves, so nothing plays
+ * under the preloader.
+ */
+export function initReveals({ ready }: RevealOptions): Dispose {
   const html = document.documentElement;
   const mm = gsap.matchMedia();
 
-  mm.add('(prefers-reduced-motion: no-preference)', () => {
-    gsap.utils.toArray<HTMLElement>('[data-choreo]').forEach((section) => {
-      const rule = section.querySelector('[data-draw-rule]');
-      const ticks = section.querySelectorAll('[data-draw-tick]');
-      const eyebrow = section.querySelector('[data-draw-eyebrow]');
-      if (rule) gsap.set(rule, { scaleX: 0 });
-      if (ticks.length) gsap.set(ticks, { scale: 0, opacity: 0 });
-      if (eyebrow) gsap.set(eyebrow, REVEAL_FROM);
-      ScrollTrigger.create({
-        trigger: section,
-        start: 'top 88%',
-        once: true,
-        onEnter: () => {
-          const tl = gsap.timeline();
-          if (rule) tl.to(rule, { scaleX: 1, duration: 0.7, ease: 'power2.out', clearProps: 'all' }, 0);
-          if (eyebrow) tl.to(eyebrow, { ...REVEAL_TO }, 0.15);
-          if (ticks.length) {
-            tl.to(ticks, { scale: 1, opacity: 1, duration: 0.35, ease: 'power3.out', stagger: 0.06, clearProps: 'all' }, 0.35);
-          }
-        },
-      });
-    });
+  mm.add(MQ.motion, (context) => {
+    const motions: TextMotion[] = [];
+    let alive = true;
 
-    gsap.utils.toArray<HTMLElement>('[data-reveal]:not([data-reveal-group] [data-reveal])').forEach((el) => {
-      gsap.set(el, revealFrom(el));
-      ScrollTrigger.create({
-        trigger: el,
-        start: 'top 85%',
-        once: true,
-        onEnter: () => gsap.to(el, REVEAL_TO),
-      });
-    });
+    const sections = gsap.utils.toArray<HTMLElement>('[data-choreo]');
+    const choreos = sections.map((section) => ({ section, tl: choreograph(section, ready, motions) }));
+    const textTargets = new Set(
+      sections.flatMap((section) => [...section.querySelectorAll('h2.heading-xl[data-reveal], .lead[data-reveal]')]),
+    );
 
-    gsap.utils.toArray<HTMLElement>('[data-reveal-group]').forEach((group) => {
+    const blocks = gsap.utils
+      .toArray<HTMLElement>('[data-reveal]:not([data-reveal-group] [data-reveal])')
+      .filter((el) => !textTargets.has(el));
+    blocks.forEach((el) => gsap.set(el, revealFrom(el)));
+
+    const groups = gsap.utils.toArray<HTMLElement>('[data-reveal-group]').map((group) => {
       const items = [...group.querySelectorAll<HTMLElement>('[data-reveal]')];
-      if (!items.length) return;
       gsap.set(items, REVEAL_FROM);
-      const box = group.getBoundingClientRect();
-      items.forEach((el) => {
-        const delay = box.width > 0 ? ((el.getBoundingClientRect().left - box.left) / box.width) * GROUP_STAGGER : 0;
-        ScrollTrigger.create({
-          trigger: el,
-          start: 'top 88%',
-          once: true,
-          onEnter: () => gsap.to(el, { ...REVEAL_TO, delay }),
+      return items;
+    });
+
+    void ready.then(() => {
+      if (!alive) return;
+      context.add(() => {
+        choreos.forEach(({ section, tl }) =>
+          ScrollTrigger.create({ trigger: section, start: 'top 88%', once: true, onEnter: () => void tl.play() }),
+        );
+        blocks.forEach((el) =>
+          ScrollTrigger.create({ trigger: el, start: 'top 85%', once: true, onEnter: () => void gsap.to(el, REVEAL_TO) }),
+        );
+        groups.forEach((items) => {
+          if (!items.length) return;
+          ScrollTrigger.batch(items, {
+            start: 'top 88%',
+            once: true,
+            onEnter: (batch) => void gsap.to(batch, { ...REVEAL_TO, stagger: STAGGER.items }),
+          });
         });
       });
     });
+
+    return () => {
+      alive = false;
+      motions.forEach((motion) => motion.dispose());
+    };
   });
 
   // Start states are now inline: release the CSS guard and cancel the fail-safe.

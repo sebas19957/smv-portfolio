@@ -1,0 +1,37 @@
+/*
+ * Split-text pieces (SplitText classes set by `text-motion.ts`). The pieces are spans (valid inside
+ * headings and inline accents), so their boxes are set here: SplitText only styles div pieces.
+ */
+.tm-line,
+.tm-line-mask {
+  display: block;
+}
+
+.tm-word,
+.tm-char {
+  display: inline-block;
+  position: relative;
+}
+
+/*
+ * Line masks clip with a box that reaches past the line box, so accents above capitals and
+ * descenders are never cut at rest, while a line or letter pushed 110% down stays hidden.
+ */
+.tm-line-mask {
+  overflow: visible !important;
+  clip-path: inset(-0.32em -0.2em -0.2em -0.2em);
+}
+
+/* Accent color wipe: the letters wait in ink, an accent copy of each opens left to right. */
+.accent-word[data-wipe] .tm-char {
+  color: var(--ink-strong);
+}
+
+.accent-word[data-wipe] .tm-char::after {
+  content: attr(data-char);
+  position: absolute;
+  inset: 0;
+  white-space: pre;
+  color: var(--accent-word-color);
+  clip-path: inset(-0.35em calc((1 - var(--wipe, 0)) * (100% + 0.7em) - 0.35em) -0.35em -0.35em);
+}

@@ -78,12 +78,13 @@
 }
 
 .accent-word {
-  color: var(--app-ink, var(--accent-ink));
+  --accent-word-color: var(--app-ink, var(--accent-ink));
+  color: var(--accent-word-color);
 }
 
 /* Section titles: the vivid item fill (large display text, ≥3:1 on both themes). */
 .accent-word--fill {
-  color: var(--app);
+  --accent-word-color: var(--app);
 }
 
 /* Lead paragraph: Inter 18/29.25 muted, 576px measure. */
@@ -161,6 +162,20 @@
 
 .hairline-grid > * {
   background: var(--bg);
+}
+
+/*
+ * Cell-framed variant: every cell draws its own 1px frame in the opaque twin of --line, so two
+ * frames meeting in a gap (or a frame laid over the page's edge lines) still read as one hairline.
+ * Cells can then move, wipe or leave on their own (filters, reveals) without exposing the grid
+ * behind them, and an incomplete last row stays plain paper.
+ */
+.hairline-grid.hairline-cells {
+  background: none;
+}
+
+.hairline-grid.hairline-cells > * {
+  box-shadow: 0 0 0 1px var(--line-solid);
 }
 
 /* ---------- Interactive blocks ---------- */
