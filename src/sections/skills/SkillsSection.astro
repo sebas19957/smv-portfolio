@@ -206,10 +206,13 @@ const { intro, note } = FURNITURE;
   }
 
   /* ---------- Pinned: the stage sticks (pinned.css), the camera flies over the 1:1 sheet ---------- */
+  /* `clip`, not `hidden`: not a scroll container, so find-in-page or a screen reader cannot scroll
+     the sheet out from under the camera. Absolutely positioned, the lens still makes its own
+     formatting context. */
   :global([data-pinned]) .skills__lens {
     position: absolute;
     inset: 0;
-    overflow: hidden;
+    overflow: clip;
     padding: 0;
   }
 
@@ -249,14 +252,17 @@ const { intro, note } = FURNITURE;
     color: var(--accent-ink);
   }
 
-  /* The 726x128 sheet box holds the note in both languages: four Spanish lines take 127px. */
+  /* The note sits on the sheet's bottom edge (FURNITURE.note: y + h = 830) and grows upward. Its
+     726x128 box holds both languages (four Spanish lines take 127px); a longer text rises into the
+     empty band above it, clear of blocks and captions up to FURNITURE.noteTopLimit (y 668). */
   :global([data-pinned]) .skills-note {
     position: absolute;
     left: calc(var(--x) * 1px);
-    top: calc(var(--y) * 1px);
+    top: auto;
+    bottom: 0;
     width: calc(var(--w) * 1px);
     max-width: none;
-    min-height: 128px;
+    min-height: calc(var(--h) * 1px);
     padding: 10px 16px 10px 18px;
   }
 

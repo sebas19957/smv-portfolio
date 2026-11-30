@@ -129,9 +129,10 @@ const all = fillTemplate(plate.viewfinder.all, { count });
     color: var(--faint);
   }
 
+  /* `clip`, not `hidden`: not a scroll container, so nothing can scroll the marks out of step with the camera. */
   .ruler {
     position: absolute;
-    overflow: hidden;
+    overflow: clip;
     background: var(--bg);
   }
 

@@ -93,7 +93,10 @@ export const FURNITURE = {
   intro: { x: 246, y: -4, w: 589 },
   key: { x: 869, y: 0, w: 509, h: 236 },
   legend: { x: 869, y: 2, w: 509 },
+  /** Sits on the sheet's bottom edge (y + h = SHEET.height) and grows upward. */
   note: { x: 1010, y: 702, w: 726, h: 128 },
+  /** Highest top a grown note may reach: the band above `note` down to here is clear of every block and caption. */
+  noteTopLimit: 668,
   aiLead: { x: 268, y: 766, w: 26 },
   registration: [[-40, -40], [1776, -40], [-40, 870], [1776, 870]],
 } as const;
