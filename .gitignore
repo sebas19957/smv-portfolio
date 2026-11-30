@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # AI tooling
 .atl/
+
+# Brainstorm companion mockups
+.superpowers/
