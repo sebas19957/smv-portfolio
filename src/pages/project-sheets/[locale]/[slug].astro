@@ -6,6 +6,7 @@
  * its stack the page sprite lacks.
  */
 import { pageBrandIcons, sheetOnlyBrandIcons } from '../../../app/brand-sprites';
+import { sheetLocaleSegment } from '../../../features/project-sheet/sheet-loader';
 import { LOCALES, PROJECTS, getContent, type Locale, type ProjectEntry } from '../../../i18n';
 import ProjectDetail from '../../../sections/projects/ProjectDetail.astro';
 import { projectDetailProps } from '../../../sections/projects/project-detail-props';
@@ -14,9 +15,11 @@ import { resolveBrandIcon } from '../../../shared/ui/brand-icons';
 
 export const partial = true;
 
+// The `locale` param is `lang-<locale>` (see `sheetLocaleSegment`): a bare default-locale segment
+// would be answered 404 by Astro's i18n router. The real locale comes in through the props.
 export function getStaticPaths() {
   return LOCALES.flatMap((locale) =>
-    PROJECTS.map((entry) => ({ params: { locale, slug: entry.slug }, props: { locale, entry } })),
+    PROJECTS.map((entry) => ({ params: { locale: sheetLocaleSegment(locale), slug: entry.slug }, props: { locale, entry } })),
   );
 }
 

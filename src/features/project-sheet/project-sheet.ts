@@ -14,12 +14,12 @@ const PREFETCH_DELAY_MS = 2000;
  *   prerendered fragments (`data-sheet-src` + slug) prefetched once the page has settled, so opening
  *   one is instant; one requested before that opens as soon as it arrives (a failed request leaves
  *   the sheet closed and the next open retries; only the latest request ever opens);
- * - deep links `#project-<slug>` open on load and follow back/forward navigation;
+ * - deep links `#project-<slug>` open once the page is ready and follow back/forward navigation;
  * - the page is scroll-locked (Lenis stopped) while the sheet scrolls on its own;
  * - ESC / close button / backdrop click close it, focus returns to the trigger;
  * - images marked `data-lightbox` open in an in-sheet lightbox (arrows, ESC, buttons).
  */
-export function initProjectSheet(lenis: Lenis | null): Dispose {
+export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Promise.resolve()): Dispose {
   const dialog = document.querySelector<HTMLDialogElement>('[data-project-sheet]');
   if (!dialog) return noop;
   const html = document.documentElement;
@@ -233,9 +233,11 @@ export function initProjectSheet(lenis: Lenis | null): Dispose {
     { signal },
   );
 
-  // Deep link on load.
-  const initial = slugFromHash();
-  if (initial) open(initial, 'none');
+  // Deep link on load, once the preloader is gone (`ready`) so the sheet never opens under it.
+  void ready.then(() => {
+    const initial = slugFromHash();
+    if (initial && !signal.aborted) open(initial, 'none');
+  });
 
   return () => {
     controller.abort();

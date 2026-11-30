@@ -5,6 +5,11 @@
  * prerendered under `src` (see `project-sheet.ts`). Includes an image lightbox.
  */
 import Icon from '../../shared/ui/Icon.astro';
+// Never rendered here: imported only so the page hosting the dialog carries the styles of the
+// fragments it mounts (their markup keeps the scoped `data-astro-cid-*` attributes). The production
+// build already bundles them into the page's single stylesheet (`cssCodeSplit: false`); in dev,
+// styles only reach a page through its own module graph, so without this the sheet is unstyled.
+import '../../sections/projects/ProjectDetail.astro';
 
 interface Props {
   sectionIndex: string;

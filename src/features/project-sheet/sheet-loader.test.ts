@@ -1,13 +1,27 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { afterLoadIdle, createSheetLoader } from './sheet-loader';
+import { LOCALES } from '../../i18n/locales';
+import { afterLoadIdle, createSheetLoader, sheetBase, sheetLocaleSegment } from './sheet-loader';
 
-const urlFor = (slug: string) => `/project-sheets/en/${slug}/`;
+const urlFor = (slug: string) => `${sheetBase('en')}${slug}/`;
 const page = (slug: string) => `<meta name="robots" content="noindex"><article data-detail-slug="${slug}">${slug}</article>`;
 
 function okFetch() {
   return vi.fn(async (url: RequestInfo | URL) => new Response(page(String(url).split('/').at(-2)!), { status: 200 }));
 }
+
+describe('sheetBase', () => {
+  // With `prefixDefaultLocale: false`, Astro's i18n router answers 404 to any path that has a
+  // segment equal to the default locale, so the fragments must never live under a bare `/en/`.
+  it.each(LOCALES)('never uses the bare locale "%s" as a URL segment', (locale) => {
+    expect(sheetBase(locale)).toBe(`/project-sheets/lang-${locale}/`);
+    expect(sheetBase(locale).split('/')).not.toContain(locale);
+  });
+
+  it('builds the base from the same segment the fragment route is generated with', () => {
+    expect(sheetBase('es')).toBe(`/project-sheets/${sheetLocaleSegment('es')}/`);
+  });
+});
 
 describe('createSheetLoader', () => {
   it('has nothing ready before a sheet is fetched', () => {
@@ -22,7 +36,7 @@ describe('createSheetLoader', () => {
 
     const sheet = await loader.load('daylo');
 
-    expect(fetchSheet).toHaveBeenCalledWith('/project-sheets/en/daylo/', expect.anything());
+    expect(fetchSheet).toHaveBeenCalledWith('/project-sheets/lang-en/daylo/', expect.anything());
     expect(sheet?.content.querySelector('[data-detail-slug="daylo"]')).not.toBeNull();
     expect(sheet?.content.querySelector('meta')).toBeNull();
     expect(loader.get('daylo')).toBe(sheet);
@@ -40,6 +54,7 @@ describe('createSheetLoader', () => {
   });
 
   it('resolves null on a failed request and retries on the next load', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchSheet = vi
       .fn()
       .mockResolvedValueOnce(new Response('missing', { status: 404 }))
@@ -52,6 +67,47 @@ describe('createSheetLoader', () => {
     expect(loader.get('daylo')).toBeUndefined();
     expect(await loader.load('daylo')).not.toBeNull();
     expect(fetchSheet).toHaveBeenCalledTimes(3);
+  });
+
+  it('warns with the URL and status when a sheet answers with an error', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchSheet = vi.fn().mockResolvedValue(new Response('missing', { status: 404 }));
+    const loader = createSheetLoader(urlFor, fetchSheet);
+
+    expect(await loader.load('daylo')).toBeNull();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('/project-sheets/lang-en/daylo/');
+    expect(String(warn.mock.calls[0][0])).toContain('404');
+  });
+
+  it('warns with the URL when a sheet request fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchSheet = vi.fn().mockRejectedValue(new TypeError('offline'));
+    const loader = createSheetLoader(urlFor, fetchSheet);
+
+    expect(await loader.load('daylo')).toBeNull();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('/project-sheets/lang-en/daylo/');
+    expect(String(warn.mock.calls[0][0])).toContain('offline');
+  });
+
+  it('stays quiet about requests aborted on dispose', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchSheet = vi.fn(
+      (_url: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) =>
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+        ),
+    );
+    const loader = createSheetLoader(urlFor, fetchSheet);
+
+    const request = loader.load('daylo');
+    loader.dispose();
+
+    expect(await request).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('prefetches every sheet', async () => {

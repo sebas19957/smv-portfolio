@@ -8,7 +8,7 @@ function renderPage() {
   document.body.innerHTML = `
     <button type="button" data-project-open="daylo">Daylo</button>
     <button type="button" data-project-open="mundial">Mundial</button>
-    <dialog data-project-sheet data-sheet-src="/project-sheets/en/" data-sheet-slugs="${SLUGS.join(' ')}">
+    <dialog data-project-sheet data-sheet-src="/project-sheets/lang-en/" data-sheet-slugs="${SLUGS.join(' ')}">
       <p><span data-sheet-crumb></span></p>
       <button type="button" data-sheet-close>Close</button>
       <div data-sheet-scroll><div data-sheet-content></div></div>
@@ -67,7 +67,7 @@ describe('initProjectSheet', () => {
 
     click('daylo');
     expect(dialog().open).toBe(false);
-    expect(calls[0].url).toBe('/project-sheets/en/daylo/');
+    expect(calls[0].url).toBe('/project-sheets/lang-en/daylo/');
     await respond(0, sheet('daylo'));
 
     expect(dialog().open).toBe(true);
@@ -92,6 +92,7 @@ describe('initProjectSheet', () => {
   });
 
   it('never opens a broken sheet: a failed request leaves it closed and the next open retries', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { respond } = stubFetch();
     dispose = initProjectSheet(null);
 
@@ -121,8 +122,10 @@ describe('initProjectSheet', () => {
     window.history.replaceState(null, '', '/#project-mundial');
     const { calls, respond } = stubFetch();
     dispose = initProjectSheet(null);
+    // The deep link waits for `ready` (resolved by default), so it opens a microtask later.
+    await flush();
 
-    expect(calls[0].url).toBe('/project-sheets/en/mundial/');
+    expect(calls[0].url).toBe('/project-sheets/lang-en/mundial/');
     await respond(0, sheet('mundial'));
 
     expect(dialog().open).toBe(true);
