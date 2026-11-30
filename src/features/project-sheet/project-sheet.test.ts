@@ -132,6 +132,22 @@ describe('initProjectSheet', () => {
     expect(mounted()).toBe('mundial');
   });
 
+  it('ignores a malformed project hash, on load and on navigation', async () => {
+    const { fetchStub } = stubFetch();
+    window.history.replaceState(null, '', '/#project-%E0%A4%A');
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener('error', onError);
+    dispose = initProjectSheet(null);
+    await flush();
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    window.removeEventListener('error', onError);
+
+    expect(errors).toEqual([]);
+    expect(fetchStub).not.toHaveBeenCalled();
+    expect(dialog().open).toBe(false);
+  });
+
   it('ignores unknown projects', () => {
     const { fetchStub } = stubFetch();
     window.history.replaceState(null, '', '/#project-unknown');

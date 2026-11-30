@@ -49,7 +49,15 @@ export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Pro
   /** Bumped by every open / close, so a sheet that arrives late only opens if still wanted. */
   let request = 0;
 
-  const slugFromHash = () => (location.hash.startsWith(HASH_PREFIX) ? decodeURIComponent(location.hash.slice(HASH_PREFIX.length)) : null);
+  /** The project the URL hash names; `null` without one or for a malformed escape (`#project-%E0%A4%A`). */
+  const slugFromHash = () => {
+    if (!location.hash.startsWith(HASH_PREFIX)) return null;
+    try {
+      return decodeURIComponent(location.hash.slice(HASH_PREFIX.length));
+    } catch {
+      return null;
+    }
+  };
 
   const mount = (slug: string, template: HTMLTemplateElement) => {
     content.replaceChildren(template.content.cloneNode(true));

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
-import { deepLinkSection, meterScale } from './preloader';
+import type Lenis from 'lenis';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deepLinkSection, initPreloader, meterScale } from './preloader';
 
 describe('deepLinkSection', () => {
   it('names the section a hash links to, and nothing without one', () => {
@@ -11,6 +12,45 @@ describe('deepLinkSection', () => {
 
   it('keeps the page at Projects under a project sheet opened by its link', () => {
     expect(deepLinkSection('#project-worktracesearch')).toBe('projects');
+  });
+
+  it('names nothing for a malformed escape instead of throwing', () => {
+    expect(deepLinkSection('#%E0%A4%A')).toBeNull();
+    expect(deepLinkSection('#project-%E0%A4%A')).toBeNull();
+  });
+});
+
+describe('initPreloader without its overlay (the skip path)', () => {
+  const stubLenis = () => ({ scrollTo: vi.fn(), start: vi.fn(), stop: vi.fn() });
+
+  beforeEach(() => {
+    document.body.innerHTML = '<section id="skills"></section>';
+    window.history.replaceState(null, '', '/#skills');
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    document.body.innerHTML = '';
+  });
+
+  it('re-applies the deep link once done, after the synchronous boot', async () => {
+    const lenis = stubLenis();
+    const preloader = initPreloader({ lenis: lenis as unknown as Lenis });
+    expect(lenis.scrollTo).not.toHaveBeenCalled(); // the rest of the boot runs first
+    await preloader.done;
+    expect(lenis.scrollTo).toHaveBeenCalledWith(0, { immediate: true, force: true });
+  });
+
+  it('reports a deep link that cannot be restored instead of throwing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const lenis = stubLenis();
+    lenis.scrollTo.mockImplementation(() => {
+      throw new Error('lenis destroyed');
+    });
+    const preloader = initPreloader({ lenis: lenis as unknown as Lenis });
+    await preloader.done;
+    expect(lenis.scrollTo).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledOnce();
   });
 });
 

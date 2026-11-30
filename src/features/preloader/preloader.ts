@@ -91,14 +91,28 @@ export function meterScale(v: number): number {
 }
 
 /**
- * Id of the element a URL hash deep-links to (`null` without one). A project link
- * (`#project-<slug>`) names Projects: the sheet opens itself over it, and closing it leaves the
- * reader at the projects rather than at the top of the page.
+ * Id of the element a URL hash deep-links to (`null` without one, or for a malformed escape such as
+ * `#%E0%A4%A`). A project link (`#project-<slug>`) names Projects: the sheet opens itself over it,
+ * and closing it leaves the reader at the projects rather than at the top of the page.
  */
 export function deepLinkSection(hash: string): string | null {
-  const id = decodeURIComponent(hash.slice(1));
+  let id: string;
+  try {
+    id = decodeURIComponent(hash.slice(1));
+  } catch {
+    return null;
+  }
   if (!id) return null;
   return id.startsWith('project-') ? 'projects' : id;
+}
+
+/** Re-applies the deep link; a failure there is reported and never aborts the preloader's exit. */
+function safeRestore(lenis: Lenis | null): void {
+  try {
+    restoreDeepLink(lenis);
+  } catch (error) {
+    console.error('[preloader] could not restore the deep link', error);
+  }
 }
 
 /** Scrolls to the section named by the URL hash. */
@@ -118,7 +132,8 @@ function restoreDeepLink(lenis: Lenis | null): void {
  * it draws in step. After the minimum time (1.4s, 0.45s on repeat visits) or the 4.5s hard cap, the
  * digits roll out while the hairline collapses, the status decodes "ready" and the panel lifts
  * (clip-path) while the hero rises 6vh into place. Scroll is
- * locked (Lenis stopped, `html.preloading`) until the lift starts; deep links are re-applied then.
+ * locked (Lenis stopped, `html.preloading`) until the lift starts; deep links are re-applied then
+ * (when the preloader is skipped, once the rest of the boot has run).
  */
 export function initPreloader(options: PreloaderOptions): Preloader {
   try {
@@ -145,6 +160,8 @@ function runPreloader({ lenis }: PreloaderOptions): Preloader {
     html.classList.remove('preloading');
     resolveRevealed();
     resolveDone();
+    // A microtask later: after the rest of the boot (pinned sections set their scroll length) has run.
+    void done.then(() => safeRestore(lenis));
     return { revealed, done, dispose: noop };
   };
   // No overlay, reduced motion, or the fail-safe already showed the page: get out of the way.
@@ -232,7 +249,7 @@ function runPreloader({ lenis }: PreloaderOptions): Preloader {
   const unlock = () => {
     html.classList.remove('preloading');
     lenis?.start();
-    restoreDeepLink(lenis);
+    safeRestore(lenis);
   };
   const finish = () => {
     root.remove();
