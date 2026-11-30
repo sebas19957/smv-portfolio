@@ -1,0 +1,120 @@
+---
+/**
+ * "How to read a cell": a sample element drawn 1.42x with leader lines to its parts. It sits in
+ * the table's top gap (`FURNITURE.key`), dims during series stops and gives way to the legend at
+ * the final stop. Decorative: the series lists carry the same information as text.
+ */
+import type { AccentKey, SkillsPlateCopy } from '../../i18n/types';
+import { FURNITURE } from './sheet-layout';
+import type { SkillEntry } from './skills-model';
+import SkillElement from './SkillElement.astro';
+
+interface Props {
+  copy: SkillsPlateCopy['key'];
+  sample: SkillEntry;
+  accent: AccentKey;
+}
+
+const { copy, sample, accent } = Astro.props;
+const { x, y, w, h } = FURNITURE.key;
+const notes = [
+  { top: 8, lead: 58, label: copy.level, note: copy.levelNote },
+  { top: 62, lead: 52, label: copy.mark, note: copy.markNote },
+  { top: 124, lead: 44, label: copy.name },
+  { top: 154, lead: 44, label: copy.bar, note: copy.barNote },
+];
+---
+
+<figure class="skills-key" style={`--x: ${x}; --y: ${y}; --w: ${w}; --h: ${h};`} aria-hidden="true" data-skills-key data-dimmable>
+  <figcaption class="hud-label skills-key__label">{copy.label}</figcaption>
+  <div class="skills-key__sample">
+    <SkillElement index={sample.index} short={sample.short} level={sample.level} icon={sample.icon} accent={accent} />
+  </div>
+  <div class="skills-key__notes">
+    {
+      notes.map((item) => (
+        <span class="skills-key__note" style={`--top: ${item.top}; --lead: ${item.lead};`}>
+          {item.label}
+          {item.note && <em>{item.note}</em>}
+        </span>
+      ))
+    }
+  </div>
+</figure>
+
+<style>
+  .skills-key {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(var(--w) * var(--u));
+    height: calc(var(--h) * var(--u));
+  }
+
+  .skills-key__label {
+    font-size: calc(11 * var(--u));
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .skills-key__sample {
+    position: absolute;
+    left: 0;
+    top: calc(26 * var(--u));
+    transform: scale(1.42);
+    transform-origin: 0 0;
+  }
+
+  .skills-key__notes {
+    position: absolute;
+    left: calc(178 * var(--u));
+    top: calc(26 * var(--u));
+    width: calc(330 * var(--u));
+    height: calc(184 * var(--u));
+  }
+
+  /* Each note hangs off a leader: a 1px accent line ending in a 5u square on the sample's part. */
+  .skills-key__note {
+    position: absolute;
+    left: calc(34 * var(--u));
+    top: calc(var(--top) * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--u));
+    font: 500 calc(11 * var(--u)) / 1.2 var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+
+  .skills-key__note::before,
+  .skills-key__note::after {
+    content: '';
+    position: absolute;
+    background: var(--accent);
+  }
+
+  .skills-key__note::before {
+    right: calc(100% + 6 * var(--u));
+    top: 50%;
+    width: calc(var(--lead) * var(--u));
+    height: 1px;
+  }
+
+  .skills-key__note::after {
+    right: calc(100% + (4 + var(--lead)) * var(--u));
+    top: calc(50% - 2.5 * var(--u));
+    width: calc(5 * var(--u));
+    height: calc(5 * var(--u));
+  }
+
+  .skills-key__note em {
+    font-family: var(--font-body);
+    font-size: calc(12.5 * var(--u));
+    font-style: normal;
+    letter-spacing: 0.06em;
+    text-transform: none;
+    color: var(--faint);
+  }
+</style>

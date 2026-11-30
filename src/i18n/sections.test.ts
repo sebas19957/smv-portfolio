@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SECTION_ORDER, getContent, sectionIndex } from './index';
+import { SECTION_ORDER, getContent, pad3, sectionIndex } from './index';
 import { LOCALES } from './locales';
 
 describe('section order', () => {
@@ -220,5 +220,38 @@ describe('skills personal note copy', () => {
     expect(en.text).toBe(
       'I believe that, with the arrival of AI, programming languages stopped being a barrier. I learned some of the technologies listed here before AI and others with its help, but I can work with all of them without it. To me, AI came to help us close our gaps and make better use of our time, not to do the work for us.',
     );
+  });
+});
+
+describe('pad3', () => {
+  it('zero-pads to three digits', () => {
+    expect(pad3(5)).toBe('005');
+    expect(pad3(95)).toBe('095');
+    expect(pad3(100)).toBe('100');
+  });
+});
+
+describe('skills plate copy', () => {
+  const leaves = (value: unknown, path = ''): Array<[string, string]> =>
+    typeof value === 'string' ? [[path, value]] : Object.entries(value as object).flatMap(([k, v]) => leaves(v, `${path}.${k}`));
+  const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+  const PLACEHOLDERS: Record<string, string[]> = {
+    '.meta': ['{count}', '{series}'], '.legend': ['{mean}', '{series}'], '.series': ['{n}', '{total}'],
+    '.spectrum.lines': ['{lines}', '{low}', '{peak}'], '.viewfinder.overview': ['{count}', '{series}'],
+    '.viewfinder.target': ['{range}', '{series}'], '.viewfinder.all': ['{count}'],
+    '.range': ['{c0}', '{c1}', '{r0}', '{r1}'], '.readout': ['{x}', '{y}', '{zoom}'], '.countLabel': ['{count}'],
+  };
+
+  it('fills every label in every locale with the same keys', () => {
+    const [first, ...rest] = LOCALES.map((locale) => leaves(getContent(locale).copy.skills.plate));
+    for (const list of rest) expect(list.map(([path]) => path)).toEqual(first.map(([path]) => path));
+    for (const locale of LOCALES) for (const [path, text] of leaves(getContent(locale).copy.skills.plate)) expect(text.trim(), `${locale}${path}`).not.toBe('');
+  });
+
+  it('keeps the agreed placeholders in every template', () => {
+    for (const locale of LOCALES) {
+      const plate = Object.fromEntries(leaves(getContent(locale).copy.skills.plate));
+      for (const [path, expected] of Object.entries(PLACEHOLDERS)) expect(holes(plate[path]), `${locale}${path}`).toEqual(expected);
+    }
   });
 });

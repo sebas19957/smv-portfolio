@@ -69,6 +69,8 @@ export interface SocialLink {
 export interface SkillFact {
   /** Product names stay as-is; generic practices may be localized per language. */
   readonly name: string | Readonly<Record<'en' | 'es', string>>;
+  /** Cell label for long names; the full name stays in the side panel and as the accessible name. */
+  readonly short?: string | Readonly<Record<'en' | 'es', string>>;
   readonly level: number;
   readonly category: SkillCategory;
   /** Official mark of the skill (or a pictogram when none exists), resolved at build time. */
@@ -189,6 +191,15 @@ export interface UiCopy {
   readonly railSectionsLabel: string;
   readonly skipToContent: string;
   readonly opensInNewTab: string;
+  readonly preloader: PreloaderCopy;
+  /** Labels the custom cursor shows over project cards and horizontal tracks. */
+  readonly cursor: Readonly<Record<'view' | 'drag', string>>;
+}
+
+/** Loading screen copy: the HUD line ("SMV / <hud> — <year>") and the status steps it decodes through. */
+export interface PreloaderCopy {
+  readonly hud: string;
+  readonly steps: Readonly<Record<'fonts' | 'portrait' | 'layout' | 'ready', string>>;
 }
 
 export interface HeroCopy {
@@ -219,15 +230,42 @@ export interface AboutCopy {
   readonly portraitAlt: string;
 }
 
+export interface SkillsPlateCopy {
+  readonly label: string;
+  readonly scrollHint: string;
+  readonly meta: string;
+  readonly key: {
+    readonly label: string;
+    readonly level: string;
+    readonly levelNote: string;
+    readonly mark: string;
+    readonly markNote: string;
+    readonly name: string;
+    readonly bar: string;
+    readonly barNote: string;
+  };
+  readonly legend: string;
+  readonly series: string;
+  readonly stats: { readonly count: string; readonly mean: string; readonly peak: string };
+  readonly spectrum: { readonly label: string; readonly lines: string };
+  readonly viewfinder: { readonly overview: string; readonly target: string; readonly all: string };
+  readonly range: string;
+  readonly rangeRow: string;
+  readonly rulerCorner: string;
+  readonly readout: string;
+  readonly barLabel: string;
+  readonly countLabel: string;
+}
+
 export interface SkillsCopy {
   readonly title: string;
   readonly heading: RichText;
   readonly subtitle: string;
   readonly description: string;
-  readonly allLabel: string;
   readonly categories: Readonly<Record<SkillCategory, string>>;
   /** Short first-person aside shown under the intro, before the grid. */
   readonly note: { readonly label: string; readonly text: string };
+  readonly plate: SkillsPlateCopy;
 }
 
 export interface ExperienceCopy {

@@ -29,6 +29,11 @@ export const es = {
     railSectionsLabel: 'Secciones',
     skipToContent: 'Saltar al contenido',
     opensInNewTab: '(se abre en una pestaña nueva)',
+    preloader: {
+      hud: 'Portafolio',
+      steps: { fonts: 'Ajustando tipografía', portrait: 'Revelando retrato', layout: 'Trazando el plano', ready: 'Listo' },
+    },
+    cursor: { view: 'Ver', drag: 'Arrastra' },
   },
   hero: {
     greeting: 'Hola, soy',
@@ -67,7 +72,6 @@ export const es = {
     subtitle: 'Más de 6 años de experiencia',
     description:
       'Desarrollador Frontend con amplia experiencia en tecnologías web modernas y una sólida formación en desarrollo backend y prácticas DevOps.',
-    allLabel: 'Todas las Habilidades',
     categories: {
       frontend: 'Frontend',
       backend: 'Backend',
@@ -81,6 +85,36 @@ export const es = {
       label: 'Una nota personal',
       text:
         'Creo que, con la llegada de la inteligencia artificial, el lenguaje de programación dejó de ser una barrera. Algunas de las tecnologías que aparecen aquí las aprendí antes de la IA y otras con su apoyo, pero todas sé usarlas sin ella. Para mí, la IA llegó a ayudarnos a cubrir nuestras falencias y a optimizar el tiempo, no a hacer el trabajo por nosotros.',
+    },
+    plate: {
+      label: 'Tabla periódica de habilidades',
+      scrollHint: 'Desplázate para inspeccionar cada serie ↓',
+      meta: '{count} elementos · {series} series · nivel 0–100',
+      key: {
+        label: 'Clave · cómo leer una celda',
+        level: 'Nivel',
+        levelNote: '0–100, el número atómico',
+        mark: 'Marca',
+        markNote: 'logo oficial',
+        name: 'Nombre',
+        bar: 'Barra de nivel',
+        barNote: 'marcas cada 25%',
+      },
+      legend: 'Leyenda · {series} series · nivel medio {mean}%',
+      series: 'Serie {n} / {total}',
+      stats: { count: 'elementos', mean: 'media', peak: 'pico' },
+      spectrum: { label: 'Espectro', lines: '{lines} líneas · {low}–{peak}' },
+      viewfinder: {
+        overview: 'Lámina · {count} elementos · {series} series',
+        target: 'Obj · {series} · {range}',
+        all: 'Lámina · los {count} elementos',
+      },
+      range: 'C{c0}–{c1} · F{r0}–{r1}',
+      rangeRow: 'Fila *',
+      rulerCorner: 'C/F',
+      readout: 'CAM  X {x}  Y {y}  ZOOM {zoom}×',
+      barLabel: 'Categorías de habilidades',
+      countLabel: '{count} habilidades',
     },
   },
   resume: {

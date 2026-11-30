@@ -9,6 +9,7 @@ export { TECH } from './content/tech';
 export type { TechChip, TechId } from './content/tech';
 export { PRODUCTS, PROJECTS, STACK_ORDER } from './content/projects';
 export type * from './types';
+export { fillTemplate } from './template';
 
 const COPY: Record<Locale, LocalizedCopy> = { en, es };
 
@@ -37,6 +38,11 @@ export const SECTION_ORDER: readonly SectionId[] = [
 /** "01", "02", … for eyebrows, badges and indices. */
 export function pad2(value: number): string {
   return String(value).padStart(2, '0');
+}
+
+/** "005", "095", "100" for level readouts. */
+export function pad3(value: number): string {
+  return String(value).padStart(3, '0');
 }
 
 export function sectionIndex(id: SectionId): string {

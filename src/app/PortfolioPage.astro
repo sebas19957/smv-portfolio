@@ -3,10 +3,13 @@
  * Page container: resolves the locale's content once and hands typed slices to the
  * presentational sections. All client behaviour boots from `client.ts`.
  */
+import Cursor from '../features/cursor/Cursor.astro';
+import Preloader from '../features/preloader/Preloader.astro';
 import ProjectSheet from '../features/project-sheet/ProjectSheet.astro';
 import { sheetBase } from '../features/project-sheet/sheet-loader';
 import ScrollRail from '../features/scroll-rail/ScrollRail.astro';
 import SiteNav from '../features/navigation/SiteNav.astro';
+import TechMarquee from '../features/marquee/TechMarquee.astro';
 import { PROJECTS, getContent, sectionIndex, toUpper, type Locale } from '../i18n';
 import AboutSection from '../sections/about/AboutSection.astro';
 import ContactSection from '../sections/contact/ContactSection.astro';
@@ -40,11 +43,14 @@ Astro.locals.brandSprite = new Set(brandIcons.map((ref) => resolveBrandIcon(ref)
 ---
 
 <BaseLayout locale={locale} meta={copy.meta}>
+  {/* First child of <body>: it covers the very first paint. */}
+  <Preloader copy={copy.ui.preloader} />
   <a class="skip-link hud-label" href="#main">{copy.ui.skipToContent}</a>
   <SiteNav locale={locale} ui={copy.ui} brand={profile.brand} ctaLabel={copy.hero.ctaPrimary} />
   <main id="main">
     <HeroSection content={content} />
     <AboutSection content={content} />
+    <TechMarquee />
     <SkillsSection content={content} />
     <ResumeSection content={content} />
     <ProjectsSection content={content} />
@@ -68,6 +74,7 @@ Astro.locals.brandSprite = new Set(brandIcons.map((ref) => resolveBrandIcon(ref)
     jumpTo={copy.ui.railJumpTo}
     sectionsLabel={copy.ui.railSectionsLabel}
   />
+  <Cursor labels={copy.ui.cursor} />
   {/* Last, so its bytes never delay the first paint (`<use>` references resolve as soon as it is parsed). */}
   <BrandIconSprite refs={brandIcons} />
 </BaseLayout>

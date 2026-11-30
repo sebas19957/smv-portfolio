@@ -1,0 +1,98 @@
+---
+/**
+ * Legend of the seven series (swatch, name, count, mean meter). Pinned mode only: it replaces the
+ * key at the final stop, revealed by the scene. Decorative (the series lists carry the numbers).
+ */
+import { fillTemplate, pad2 } from '../../i18n';
+import type { SkillCategory, SkillsPlateCopy } from '../../i18n/types';
+import LevelMeter from './LevelMeter.astro';
+import { FURNITURE } from './sheet-layout';
+import type { SeriesGroup } from './skills-model';
+
+interface Props {
+  series: readonly SeriesGroup[];
+  plate: SkillsPlateCopy;
+  labels: Readonly<Record<SkillCategory, string>>;
+  /** Mean level of every skill. */
+  meanAll: number;
+}
+
+const { series, plate, labels, meanAll } = Astro.props;
+const { x, y, w } = FURNITURE.legend;
+---
+
+<div class="skills-legend" style={`--x: ${x}; --y: ${y}; --w: ${w};`} aria-hidden="true" data-skills-legend>
+  <p class="hud-label skills-legend__label">{fillTemplate(plate.legend, { series: series.length, mean: meanAll })}</p>
+  <div class="skills-legend__rows">
+    {
+      series.map((group) => (
+        <div class:list={['skills-legend__row', `accent-${group.accent}`]} data-legend-row>
+          <span class="skills-legend__swatch" />
+          <span class="skills-legend__name">{labels[group.category]}</span>
+          <span class="skills-legend__count">{pad2(group.stats.count)}</span>
+          <LevelMeter level={group.stats.mean} decorative />
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .skills-legend {
+    display: none;
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(var(--w) * var(--u));
+  }
+
+  /* Pinned only, and hidden until the scene reveals it at the final stop. */
+  :global([data-pinned]) .skills-legend {
+    display: block;
+    visibility: hidden;
+  }
+
+  .skills-legend__label {
+    font-size: calc(11 * var(--u));
+    color: var(--accent-ink);
+  }
+
+  .skills-legend__rows {
+    display: grid;
+    margin-top: calc(10 * var(--u));
+  }
+
+  .skills-legend__row {
+    display: grid;
+    grid-template-columns: calc(12 * var(--u)) minmax(0, 1fr) calc(34 * var(--u)) calc(210 * var(--u));
+    align-items: center;
+    column-gap: calc(12 * var(--u));
+    height: calc(27 * var(--u));
+    border-bottom: 1px solid var(--line);
+  }
+
+  .skills-legend__row:first-child {
+    border-top: 1px solid var(--line);
+  }
+
+  .skills-legend__swatch {
+    width: calc(10 * var(--u));
+    height: calc(10 * var(--u));
+    background: var(--app);
+  }
+
+  .skills-legend__name {
+    font-family: var(--font-display);
+    font-stretch: 110%;
+    font-weight: 600;
+    font-size: calc(15 * var(--u));
+    white-space: nowrap;
+    color: var(--ink-strong);
+  }
+
+  .skills-legend__count {
+    font: 500 calc(11 * var(--u)) / 1 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+</style>

@@ -1,3 +1,4 @@
+import { MARQUEE_ROWS } from '../features/marquee/marquee-rows';
 import { PROJECTS, TECH, type ProjectEntry, type TechChip } from '../i18n';
 import { profile } from '../i18n/content/profile';
 import { SITE_STACK } from '../sections/footer/colophon';
@@ -18,6 +19,7 @@ export function pageBrandIcons(): BrandIconRef[] {
   return [
     ...profile.socials.map((social) => social.icon),
     ...profile.skills.map((skill) => skill.icon),
+    ...MARQUEE_ROWS.flat().map((tech) => TECH[tech].icon),
     ...chipIcons(profile.experience.flatMap((fact): readonly TechChip[] => fact.tech)),
     ...chipIcons(SITE_STACK),
     ...PROJECTS.flatMap((entry) => [

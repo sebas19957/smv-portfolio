@@ -30,6 +30,11 @@ export const en = {
     railSectionsLabel: 'Sections',
     skipToContent: 'Skip to content',
     opensInNewTab: '(opens in a new tab)',
+    preloader: {
+      hud: 'Portfolio',
+      steps: { fonts: 'Setting type', portrait: 'Developing portrait', layout: 'Drafting layout', ready: 'Ready' },
+    },
+    cursor: { view: 'View', drag: 'Drag' },
   },
   hero: {
     greeting: "Hello, I'm",
@@ -67,7 +72,6 @@ export const en = {
     subtitle: 'Over 6 years of experience.',
     description:
       'Frontend Developer with extensive experience in modern web technologies and a strong background in backend development and DevOps practices.',
-    allLabel: 'All Skills',
     categories: {
       frontend: 'Frontend',
       backend: 'Backend',
@@ -81,6 +85,36 @@ export const en = {
       label: 'A personal note',
       text:
         'I believe that, with the arrival of AI, programming languages stopped being a barrier. I learned some of the technologies listed here before AI and others with its help, but I can work with all of them without it. To me, AI came to help us close our gaps and make better use of our time, not to do the work for us.',
+    },
+    plate: {
+      label: 'Periodic table of skills',
+      scrollHint: 'Scroll to inspect each series ↓',
+      meta: '{count} elements · {series} series · level 0–100',
+      key: {
+        label: 'Key · how to read a cell',
+        level: 'Level',
+        levelNote: '0–100, the atomic number',
+        mark: 'Mark',
+        markNote: 'official logo',
+        name: 'Name',
+        bar: 'Level bar',
+        barNote: 'ticks at 25%',
+      },
+      legend: 'Legend · {series} series · mean level {mean}%',
+      series: 'Series {n} / {total}',
+      stats: { count: 'elements', mean: 'mean', peak: 'peak' },
+      spectrum: { label: 'Spectrum', lines: '{lines} lines · {low}–{peak}' },
+      viewfinder: {
+        overview: 'Plate · {count} elements · {series} series',
+        target: 'Tgt · {series} · {range}',
+        all: 'Plate · all {count} elements',
+      },
+      range: 'C{c0}–{c1} · R{r0}–{r1}',
+      rangeRow: 'Row *',
+      rulerCorner: 'C/R',
+      readout: 'CAM  X {x}  Y {y}  ZOOM {zoom}×',
+      barLabel: 'Skill categories',
+      countLabel: '{count} skills',
     },
   },
   resume: {
