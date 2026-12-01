@@ -1,0 +1,93 @@
+---
+/**
+ * The pinned stage's product counter: one rolling digit column per digit of `pad2(total)`, then
+ * "/ <total>" and its label.
+ */
+import { pad2 } from '../../i18n';
+import { ODOMETER_ROWS } from './projects-model';
+
+interface Props {
+  total: number;
+  label: string;
+}
+
+const { total, label } = Astro.props;
+const DIGITS = Array.from({ length: ODOMETER_ROWS }, (_, digit) => digit);
+/** As many columns as the total has digits (two at least, like `pad2`). */
+const COLUMNS = Array.from({ length: pad2(total).length }, (_, column) => column);
+---
+
+<div class="xv-odo" data-xv-odo aria-hidden="true">
+  <span class="xv-odo__digits">
+    {
+      COLUMNS.map(() => (
+        <span class="xv-odo__window">
+          <span class="xv-odo__col" data-xv-odo-col>
+            {DIGITS.map((digit) => (
+              <span>{digit}</span>
+            ))}
+          </span>
+        </span>
+      ))
+    }
+  </span>
+  <span class="hud-label xv-odo__of">
+    <b>/ {pad2(total)}</b>
+    {label}
+  </span>
+</div>
+
+<style>
+  /* `--xv-odo` (the digit size) is set on the section's track: the info column reserves room for it. */
+  .xv-odo {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .xv-odo__digits {
+    display: flex;
+    font-family: var(--font-mono);
+    font-size: var(--xv-odo);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: -0.06em;
+    color: var(--ink-strong);
+  }
+
+  .xv-odo__window {
+    display: block;
+    height: 1em;
+    overflow: hidden;
+  }
+
+  .xv-odo__col,
+  .xv-odo__col span {
+    display: block;
+  }
+
+  .xv-odo__col span {
+    height: 1em;
+  }
+
+  .xv-odo__of {
+    margin-top: 6px;
+    color: var(--faint);
+  }
+
+  .xv-odo__of b {
+    display: block;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  :global([data-pinned]) .xv-odo {
+    z-index: 3;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    padding: 0 0 26px 24px;
+  }
+</style>

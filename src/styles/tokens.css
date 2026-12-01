@@ -9,7 +9,7 @@
 @property --ink { syntax: "<color>"; inherits: true; initial-value: #101014; }
 @property --ink-strong { syntax: "<color>"; inherits: true; initial-value: #000000; }
 @property --muted { syntax: "<color>"; inherits: true; initial-value: #1010149e; }
-@property --faint { syntax: "<color>"; inherits: true; initial-value: #1010146b; }
+@property --faint { syntax: "<color>"; inherits: true; initial-value: #10101497; }
 @property --line { syntax: "<color>"; inherits: true; initial-value: #10101429; }
 @property --line-strong { syntax: "<color>"; inherits: true; initial-value: #10101466; }
 @property --accent { syntax: "<color>"; inherits: true; initial-value: #2d81ff; }
@@ -26,7 +26,8 @@
   --ink: #101014;
   --ink-strong: #000000;
   --muted: #1010149e;
-  --faint: #1010146b;
+  /* The lightest text ink that still reads at 4.5:1 (WCAG AA) on --bg, --bg-raised and --bg-sunken. */
+  --faint: #10101497;
   --line: #10101429;
   --line-strong: #10101466;
   --accent: #2d81ff;
@@ -35,6 +36,8 @@
   --invert-fg: #f2f1ee;
   --danger: #b3261e;
   --scanline: #10101408;
+  /* Opaque twin of --line over --bg: overlapping hairlines drawn with it never darken. */
+  --line-solid: color-mix(in srgb, var(--ink) 16%, var(--bg));
   color-scheme: light;
 
   --font-display: "Archivo Variable", system-ui, sans-serif;
@@ -44,6 +47,8 @@
   /* Layout constants shared with the scroll rail controller (NAV_H = 48). */
   --nav-h: 48px;
   --frame-max: 1280px;
+  /* Sticky content clears the nav and a stuck section eyebrow (its 42.5px band, rounded up). */
+  --stuck-top: calc(var(--nav-h) + 43px);
 
   /* Motion curves used by the reference (Tailwind defaults). */
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
@@ -57,7 +62,7 @@
   --ink: #f2f1ee;
   --ink-strong: #ffffff;
   --muted: #f2f1ee99;
-  --faint: #f2f1ee61;
+  --faint: #f2f1ee7b;
   --line: #f2f1ee26;
   --line-strong: #f2f1ee66;
   --accent: #2d81ff;
@@ -66,6 +71,7 @@
   --invert-fg: #0b0b0c;
   --danger: #ff6259;
   --scanline: #ffffff06;
+  --line-solid: color-mix(in srgb, var(--ink) 15%, var(--bg));
   color-scheme: dark;
 }
 
@@ -77,7 +83,7 @@
     --ink: #f2f1ee;
     --ink-strong: #ffffff;
     --muted: #f2f1ee99;
-    --faint: #f2f1ee61;
+    --faint: #f2f1ee7b;
     --line: #f2f1ee26;
     --line-strong: #f2f1ee66;
     --accent: #2d81ff;
@@ -86,6 +92,7 @@
     --invert-fg: #0b0b0c;
     --danger: #ff6259;
     --scanline: #ffffff06;
+    --line-solid: color-mix(in srgb, var(--ink) 15%, var(--bg));
     color-scheme: dark;
   }
 }
@@ -112,6 +119,13 @@ html.theme-anim {
 
 html.theme-anim body * {
   transition-duration: 0s !important;
+}
+
+/* View Transition theme switch: the new theme opens as a circle (animated by theme.ts), no crossfade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* Per-item accent pairs (fill + readable ink) used by cards, badges and chips. */

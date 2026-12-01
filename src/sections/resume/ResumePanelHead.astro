@@ -1,0 +1,139 @@
+---
+/**
+ * Panel head shared by the job panels and the education panel: index badge and kicker, the title
+ * in display type, the company and description (jobs only), and the meta table. The `data-panel-*`
+ * hooks are what the pinned panel swap animates: decode targets hold a single text node and are
+ * never tweened themselves (their `data-panel-fade` wrapper is).
+ */
+
+interface PanelMetaRow {
+  readonly label: string;
+  readonly value: string;
+  /** Duration in months: the value counts up as this span (a `data-panel-months` cell). */
+  readonly months?: number;
+}
+
+interface Props {
+  badge: string;
+  kicker: string;
+  title: string;
+  company?: string;
+  description?: string | null;
+  meta: readonly PanelMetaRow[];
+  /**
+   * Pinned: as tall as the tallest job head, so a job swap changes only the content. The education
+   * head keeps its own height (that swap is a chapter change), which leaves its cards more room.
+   */
+  sharedHeight?: boolean;
+}
+
+const { badge, kicker, title, company, description, meta, sharedHeight = false } = Astro.props;
+---
+
+<header class:list={['panel-head', sharedHeight && 'panel-head--shared']} data-panel-head>
+  <div class="panel-head__main">
+    <div class="panel-head__kicker">
+      <span class="num-badge hud-label" data-panel-badge>{badge}</span>
+      <span data-panel-fade><span class="hud-label" data-panel-decode>{kicker}</span></span>
+    </div>
+    <h3 class="panel-head__title" data-panel-role>{title}</h3>
+    {company && <p class="hud-label panel-head__company" data-panel-fade><span data-panel-decode>{company}</span></p>}
+    {description && <p class="panel-head__desc" data-panel-desc>{description}</p>}
+  </div>
+  <dl class="hud-label panel-head__meta" data-panel-fade>
+    {
+      meta.map((row) => (
+        <div class="panel-head__row">
+          <dt>{row.label}</dt>
+          {row.months === undefined ? <dd data-panel-decode>{row.value}</dd> : <dd data-panel-months={row.months}>{row.value}</dd>}
+        </div>
+      ))
+    }
+  </dl>
+</header>
+
+<style>
+  .panel-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 48px;
+    padding: 20px calc(28px + var(--pin-safe-right)) 20px 28px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel-head__kicker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--faint);
+  }
+
+  .panel-head__title {
+    max-width: 30ch;
+    margin-top: 14px;
+    font-family: var(--font-display);
+    font-weight: 620;
+    font-stretch: 118%;
+    font-size: clamp(1.625rem, min(2.3vw, 4.4svh), 2.125rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: var(--ink-strong);
+  }
+
+  .panel-head__company {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--app-ink);
+  }
+
+  .panel-head__desc {
+    max-width: 74ch;
+    margin-top: 10px;
+    font-size: 0.90625rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .panel-head__meta {
+    align-self: end;
+    border-top: 1px solid var(--line);
+    font-size: 10.5px;
+  }
+
+  .panel-head__row {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel-head__row dt {
+    color: var(--faint);
+  }
+
+  /* Values wrap (a long period or location never clips). */
+  .panel-head__row dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+  }
+
+  /* ---------- Swipe: one column inside the card ---------- */
+  @media (max-width: 63.999rem) {
+    .panel-head {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      padding: 20px 0 16px;
+    }
+  }
+
+  /* ---------- Pinned: job heads as tall as the tallest one (--resume-head-h, resume-panels.ts) ---------- */
+  :global([data-pinned]) .panel-head {
+    flex: none;
+  }
+
+  :global([data-pinned]) .panel-head--shared {
+    height: var(--resume-head-h, auto);
+  }
+</style>

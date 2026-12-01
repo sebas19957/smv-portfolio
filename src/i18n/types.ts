@@ -52,7 +52,7 @@ export type StackGroup = 'languages' | 'frameworks' | 'libraries' | 'databases' 
 /** Co-authored projects: a pair or a larger team. */
 export type ProjectTeam = 'pair' | 'group';
 
-export type EducationCategory = 'systems' | 'health' | 'diploma';
+export type EducationCategory = 'systems' | 'diploma';
 
 export type ImageKey = 'me' | 'profileAbout';
 
@@ -69,6 +69,8 @@ export interface SocialLink {
 export interface SkillFact {
   /** Product names stay as-is; generic practices may be localized per language. */
   readonly name: string | Readonly<Record<'en' | 'es', string>>;
+  /** Cell label for long names; the full name stays in the side panel and as the accessible name. */
+  readonly short?: string | Readonly<Record<'en' | 'es', string>>;
   readonly level: number;
   readonly category: SkillCategory;
   /** Official mark of the skill (or a pictogram when none exists), resolved at build time. */
@@ -138,7 +140,20 @@ export interface ExperienceFact {
   readonly location: string;
   readonly accent: AccentKey;
   readonly current: boolean;
+  /** First month, 'YYYY-MM'. */
+  readonly start: string;
+  /** Last month, 'YYYY-MM'; null while current. */
+  readonly end: string | null;
+  /** Span label on the timeline; the full company name stays in the panel. */
+  readonly short: string;
   readonly tech: readonly TechChip[];
+}
+
+/** Dates are 'YYYY' or 'YYYY-MM'; paired with `EducationCopy` by `id`. */
+export interface EducationFact {
+  readonly id: string;
+  readonly start: string;
+  readonly end: string;
 }
 
 export interface TestimonialFact {
@@ -156,7 +171,6 @@ export interface Profile {
   readonly fullName: string;
   readonly nameLines: readonly [RichText, RichText];
   readonly brand: string;
-  readonly logo: string;
   readonly location: string;
   readonly contactEmail: string;
   readonly yearsOfExperience: string;
@@ -164,6 +178,7 @@ export interface Profile {
   readonly socials: readonly SocialLink[];
   readonly skills: readonly SkillFact[];
   readonly experience: readonly ExperienceFact[];
+  readonly education: readonly EducationFact[];
   readonly testimonials: readonly TestimonialFact[];
   readonly siteUrl: string;
 }
@@ -190,11 +205,25 @@ export interface UiCopy {
   readonly railSectionsLabel: string;
   readonly skipToContent: string;
   readonly opensInNewTab: string;
+  readonly preloader: PreloaderCopy;
+  /** Labels the custom cursor shows over project cards and horizontal tracks. */
+  readonly cursor: Readonly<Record<'view' | 'drag', string>>;
+}
+
+/** Loading screen copy: the HUD line ("SMV / <hud> — <year>") and the status steps it decodes through. */
+export interface PreloaderCopy {
+  readonly hud: string;
+  readonly steps: Readonly<Record<'fonts' | 'portrait' | 'layout' | 'ready', string>>;
 }
 
 export interface HeroCopy {
   readonly greeting: string;
+  /** Full sentence kept as the accessible (and indexed) text of the animated line. */
   readonly tagline: string;
+  /** Static line under the name (years of experience), always visible above the typed line. */
+  readonly fixedPhrase: string;
+  /** Short lines the hero types in a loop under the fixed line; the first one is the static fallback. */
+  readonly typedPhrases: readonly string[];
   readonly roles: readonly string[];
   readonly statusLabel: string;
   readonly statusValue: string;
@@ -215,15 +244,42 @@ export interface AboutCopy {
   readonly portraitAlt: string;
 }
 
+export interface SkillsPlateCopy {
+  readonly label: string;
+  readonly scrollHint: string;
+  readonly meta: string;
+  readonly key: {
+    readonly label: string;
+    readonly level: string;
+    readonly levelNote: string;
+    readonly mark: string;
+    readonly markNote: string;
+    readonly name: string;
+    readonly bar: string;
+    readonly barNote: string;
+  };
+  readonly legend: string;
+  readonly series: string;
+  readonly stats: { readonly count: string; readonly mean: string; readonly peak: string };
+  readonly spectrum: { readonly label: string; readonly lines: string };
+  readonly viewfinder: { readonly overview: string; readonly target: string; readonly all: string };
+  readonly range: string;
+  readonly rangeRow: string;
+  readonly rulerCorner: string;
+  readonly readout: string;
+  readonly barLabel: string;
+  readonly countLabel: string;
+}
+
 export interface SkillsCopy {
   readonly title: string;
   readonly heading: RichText;
   readonly subtitle: string;
   readonly description: string;
-  readonly allLabel: string;
   readonly categories: Readonly<Record<SkillCategory, string>>;
   /** Short first-person aside shown under the intro, before the grid. */
   readonly note: { readonly label: string; readonly text: string };
+  readonly plate: SkillsPlateCopy;
 }
 
 export interface ExperienceCopy {
@@ -236,11 +292,35 @@ export interface ExperienceCopy {
 }
 
 export interface EducationCopy {
+  readonly id: string;
+  /** Span label on the timeline. */
+  readonly short: string;
   readonly title: string;
   readonly institution: string;
   readonly period: string;
   readonly description: string;
   readonly category: EducationCategory;
+}
+
+/** Duration labels; each holds `{n}`. */
+export interface DurationCopy {
+  readonly year: string;
+  readonly years: string;
+  readonly month: string;
+  readonly months: string;
+}
+
+export interface ResumeTimelineCopy {
+  readonly scale: string;
+  readonly scrollHint: string;
+  readonly now: string;
+  readonly lanes: { readonly time: string; readonly work: string; readonly education: string };
+  readonly lanesLabel: string;
+  readonly jumpTo: string;
+  readonly meta: { readonly period: string; readonly location: string; readonly span: string; readonly entries: string };
+  readonly stackLabel: string;
+  readonly entries: string;
+  readonly duration: DurationCopy;
 }
 
 export interface ResumeCopy {
@@ -255,6 +335,7 @@ export interface ResumeCopy {
   readonly educationCategories: Readonly<Record<EducationCategory, string>>;
   readonly experience: readonly ExperienceCopy[];
   readonly education: readonly EducationCopy[];
+  readonly timeline: ResumeTimelineCopy;
 }
 
 export interface ProjectsCopy {
@@ -262,7 +343,6 @@ export interface ProjectsCopy {
   readonly heading: RichText;
   readonly intro: string;
   readonly confidentiality: string;
-  readonly filters: Readonly<Record<'all' | ProjectCategory, string>>;
   readonly categoryLabels: Readonly<Record<ProjectCategory, string>>;
   /** Compact category for the card header. */
   readonly categoryShort: Readonly<Record<ProjectCategory, string>>;
@@ -271,6 +351,22 @@ export interface ProjectsCopy {
   readonly codeLabel: string;
   readonly technologiesLabel: string;
   readonly detail: ProjectDetailCopy;
+  readonly exploded: ProjectsExplodedCopy;
+}
+
+export interface ProjectsExplodedCopy {
+  readonly hud: { readonly view: string; readonly angle: string; readonly hint: string };
+  readonly footer: { readonly hint: string; readonly next: string; readonly nextLabel: string; readonly end: string };
+  /** Label under the odometer's "/ <product count>". */
+  readonly counter: string;
+  /** Product meta count. */
+  readonly parts: { readonly one: string; readonly many: string };
+  /** Tablist aria-label. */
+  readonly partsLabel: string;
+  /** Rail nav aria-label. */
+  readonly railLabel: string;
+  readonly plates: { readonly stack: string; readonly spec: string; readonly base: string; readonly logos: string; readonly screens: string };
+  readonly spec: { readonly kind: string; readonly part: string; readonly category: string; readonly links: string };
 }
 
 export interface ProjectDetailCopy {

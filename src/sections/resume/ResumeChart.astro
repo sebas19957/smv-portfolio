@@ -1,0 +1,476 @@
+---
+/**
+ * The dimension-line chart: a ruler from NOW (left) back to the axis start, the WORK and EDU lanes
+ * with one span button per job and per education entry, the dimension lines and the playhead.
+ * Only the span buttons are exposed to assistive tech (grouped by lane, disabled in the server HTML
+ * and enabled by JS); everything else is decorative. In flow on wide screens without the pin,
+ * hidden in the swipe layout, fixed under the HUD while pinned (the playhead shows only then).
+ */
+import { fillTemplate, pad2 } from '../../i18n';
+import type { ResumeTimelineCopy } from '../../i18n/types';
+import { percent } from './resume-markup';
+import { rulerTicks, yearLabels } from './resume-timeline';
+import { EDUCATION_ACCENT, type ResumeView } from './resume-view';
+import ResumeDimension from './ResumeDimension.astro';
+
+interface Props {
+  view: ResumeView;
+  timeline: ResumeTimelineCopy;
+  workHeading: string;
+  educationHeading: string;
+}
+
+const { view, timeline, workHeading, educationHeading } = Astro.props;
+const ticks = rulerTicks(view.timeline);
+const years = yearLabels(view.timeline);
+const educationStep = view.jobs.length;
+
+const lanes = [
+  {
+    lane: 'work' as const,
+    label: workHeading,
+    spans: view.timeline.work.map((span, i) => {
+      const job = view.jobs[i]!;
+      return { span, index: i, step: i, accent: job.accent, short: job.short, name: job.company, duration: job.duration };
+    }),
+  },
+  {
+    lane: 'education' as const,
+    label: educationHeading,
+    spans: view.timeline.education.map((span, k) => {
+      const entry = view.education[k]!;
+      return { span, index: k, step: educationStep, accent: EDUCATION_ACCENT, short: entry.short, name: entry.title, duration: entry.duration };
+    }),
+  },
+];
+---
+
+<div class="chart" data-resume-chart>
+  <div class="chart__gutter" aria-hidden="true" data-gutter>
+    <span class="hud-label chart__lane chart__lane--time" data-gutter-label>{timeline.lanes.time}</span>
+    <span class="hud-label chart__lane chart__lane--work" data-gutter-label>{fillTemplate(timeline.lanes.work, { count: pad2(view.jobs.length) })}</span>
+    <span class="hud-label chart__lane chart__lane--education" data-gutter-label>{fillTemplate(timeline.lanes.education, { count: pad2(view.education.length) })}</span>
+  </div>
+
+  <div class="chart__axis" data-chart-axis>
+    <div class="ruler" aria-hidden="true" data-ruler>
+      <span class="hud-label ruler__now" data-now-label>{timeline.now}</span>
+      <i class="ruler__base" data-ruler-base></i>
+      {ticks.map((tick) => <i class="ruler__tick" style={`left: ${percent(tick.x)};`} data-ruler-tick data-kind={tick.kind}></i>)}
+      {years.map((year) => <span class="hud-label ruler__year" style={`left: ${percent(year.x)};`} data-year-label data-year={year.year}>{year.year}</span>)}
+    </div>
+
+    <div class="chart__dims" aria-hidden="true" data-dims>
+      {
+        lanes.map(({ lane, spans }) =>
+          spans.map(({ span, index, accent, duration }) => (
+            <ResumeDimension lane={lane} index={index} row={span.row} left={span.left} width={span.width} accent={accent} label={duration} />
+          )),
+        )
+      }
+    </div>
+
+    <nav class="chart__lanes" aria-label={timeline.lanesLabel} data-resume-lanes>
+      {
+        lanes.map(({ lane, label, spans }) => (
+          <div role="group" aria-label={label}>
+            {spans.map(({ span, index, step, accent, short, name }) => (
+              <button
+                type="button"
+                class:list={['span', `span--${lane}`, lane === 'education' && `span--row${span.row}`, span.broken && 'span--broken', `accent-${accent}`]}
+                style={`left: ${percent(span.left)}; width: ${percent(span.width)};`}
+                aria-label={fillTemplate(timeline.jumpTo, { name })}
+                disabled
+                data-span
+                data-lane={lane}
+                data-index={index}
+                data-step={step}
+                data-start={span.start}
+                data-end={span.end}
+                data-row={span.row}
+              >
+                <i class="span__hatch" data-span-hatch />
+                <i class="span__fill" data-span-fill />
+                <span class="hud-label span__label" aria-hidden="true" data-span-label>{short}</span>
+                {span.broken && (
+                  <svg class="span__break" viewBox="0 0 12 24" aria-hidden="true" data-span-break>
+                    <path d="M3 0 9 24M-1 0 5 24" />
+                  </svg>
+                )}
+              </button>
+            ))}
+          </div>
+        ))
+      }
+    </nav>
+
+    <div class="playhead" aria-hidden="true" data-playhead>
+      <i class="playhead__line" data-playhead-line></i>
+      <span class="hud-label playhead__tag" data-playhead-tag>{timeline.now}</span>
+      <svg class="playhead__cross" viewBox="0 0 25 25" data-playhead-cross>
+        <circle cx="12.5" cy="12.5" r="6"></circle>
+        <path d="M12.5 0v25M0 12.5h25"></path>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<style>
+  /*
+   * Vertical layout, in px from the chart top: ruler band 0–44, the work dimension above the work
+   * lane, the work lane, then two education rows with their dimensions below. Every lane-relative
+   * position (spans, dimensions, gutter labels, crosshair) derives from these two variables.
+   */
+  .chart {
+    --lane-work: 92px;
+    --lane-edu: calc(var(--lane-work) + 38px);
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    height: calc(var(--lane-edu) + 68px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .chart__gutter {
+    position: relative;
+    border-right: 1px solid var(--line);
+  }
+
+  .chart__lane {
+    position: absolute;
+    right: 14px;
+    transform: translateY(-50%);
+    font-size: 10px;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .chart__lane--time {
+    top: 34px;
+  }
+
+  .chart__lane--work {
+    top: calc(var(--lane-work) + 12px);
+  }
+
+  .chart__lane--education {
+    top: calc(var(--lane-edu) + 14px);
+  }
+
+  .chart__axis {
+    position: relative;
+    margin: 0 calc(36px + var(--pin-safe-right)) 0 32px;
+  }
+
+  .ruler,
+  .chart__dims,
+  .chart__lanes {
+    position: absolute;
+    inset: 0;
+  }
+
+  .ruler__now {
+    position: absolute;
+    left: 0;
+    top: 4px;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .ruler__base {
+    position: absolute;
+    left: -32px;
+    right: -36px;
+    top: 26px;
+    height: 1px;
+    background: var(--line-strong);
+    transform-origin: 0 50%;
+  }
+
+  /* Styled by kind, never by position: the first tick is 'now' even when NOW + 1 starts a year. */
+  .ruler__tick {
+    position: absolute;
+    top: 26px;
+    width: 1px;
+    margin-left: -0.5px;
+    background: var(--line-strong);
+    transform-origin: 50% 0;
+  }
+
+  .ruler__tick[data-kind='month'] {
+    height: 4px;
+    background: var(--line);
+  }
+
+  .ruler__tick[data-kind='quarter'] {
+    height: 8px;
+  }
+
+  .ruler__tick[data-kind='year'] {
+    height: 15px;
+    background: var(--ink);
+  }
+
+  .ruler__tick[data-kind='now'] {
+    width: 2px;
+    height: 15px;
+    margin-left: -1px;
+    background: var(--ink);
+  }
+
+  .ruler__year {
+    position: absolute;
+    top: 34px;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--faint);
+    white-space: nowrap;
+    transition: color 0.3s linear;
+  }
+
+  .ruler__year.is-on {
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+
+  /* ---------- Lane buttons ---------- */
+  .span {
+    position: absolute;
+    top: var(--lane-work);
+    height: 26px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    overflow: visible;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-raised);
+    text-align: left;
+    transform-origin: 0 50%;
+    transition: border-color 0.3s linear;
+  }
+
+  .span:disabled {
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    .span:where(:enabled):hover {
+      border-color: var(--ink);
+    }
+  }
+
+  .span:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .span__hatch,
+  .span__fill {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .span__hatch {
+    background: repeating-linear-gradient(-45deg, var(--app) 0 1px, transparent 1px 6px);
+    opacity: 0;
+    transition: opacity 0.4s linear;
+  }
+
+  .span__fill {
+    background: var(--app);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+
+  .span__label {
+    position: relative;
+    margin-left: -4px;
+    padding: 0 4px;
+    background: var(--bg-raised);
+    font-size: 10px;
+    line-height: 15px;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: color 0.3s linear;
+  }
+
+  .span--education {
+    height: 14px;
+    padding: 0 6px;
+  }
+
+  .span--education .span__label {
+    font-size: 9px;
+    line-height: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  .span--row0 {
+    top: var(--lane-edu);
+  }
+
+  .span--row1 {
+    top: calc(var(--lane-edu) + 20px);
+  }
+
+  .span--broken {
+    border-right: 0;
+  }
+
+  .span__break {
+    position: absolute;
+    right: -2px;
+    top: -5px;
+    width: 12px;
+    height: 24px;
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-width: 1;
+  }
+
+  /* States written by the pinned chart (resume-chart.ts); they win over hover. */
+  .span[data-state='active'],
+  .span[data-state='done'] {
+    border-color: var(--app);
+  }
+
+  .span[data-state='active'] .span__label,
+  .span[data-state='done'] .span__label {
+    color: var(--ink);
+  }
+
+  .span[data-state='active'] .span__label[data-on-fill] {
+    color: #000;
+    background: transparent;
+  }
+
+  .span[data-state='done'] .span__hatch {
+    opacity: 0.5;
+  }
+
+  /* ---------- Playhead (pinned only) ---------- */
+  .playhead {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 6px;
+    width: 0;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .playhead__line {
+    position: absolute;
+    left: -0.5px;
+    top: 20px;
+    bottom: 0;
+    width: 1px;
+    background: var(--accent);
+    transform-origin: 50% 0;
+  }
+
+  .playhead__tag {
+    position: absolute;
+    left: 0;
+    top: 1px;
+    transform: translateX(-50%);
+    padding: 2px 7px;
+    background: var(--accent-ink);
+    color: #fff;
+    font-size: 10px;
+    line-height: 15px;
+    letter-spacing: 0.12em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Centred on the work lane (resume-steps' crosshair offsets are measured from its centre). */
+  .playhead__cross {
+    position: absolute;
+    left: -12.5px;
+    top: calc(var(--lane-work) + 0.5px);
+    width: 25px;
+    height: 25px;
+    overflow: visible;
+  }
+
+  .playhead__cross circle {
+    fill: var(--bg);
+    stroke: var(--accent);
+    stroke-width: 1.25;
+  }
+
+  .playhead__cross path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1;
+  }
+
+  /* ---------- Swipe: the mini ruler stands in for the chart ---------- */
+  @media (max-width: 63.999rem) {
+    .chart {
+      display: none;
+    }
+  }
+
+  /* ---------- Static: every span read, work dimensions drawn, no playhead ---------- */
+  @media (min-width: 64rem) {
+    :global([data-resume]:not([data-pinned])) .span {
+      border-color: var(--app);
+    }
+
+    :global([data-resume]:not([data-pinned])) .span__hatch {
+      opacity: 0.5;
+    }
+
+    :global([data-resume]:not([data-pinned])) .span__label {
+      color: var(--ink);
+    }
+
+    :global([data-resume]:not([data-pinned])) .chart__dims > :global([data-lane='education']) {
+      visibility: hidden;
+    }
+  }
+
+  /* The static jumps are live: hover must beat the static border above. */
+  @media (hover: hover) {
+    :global([data-resume]:not([data-pinned])) .span:enabled:hover {
+      border-color: var(--ink);
+    }
+  }
+
+  /* ---------- Pinned: fixed under the HUD; dimensions wait for the scene ---------- */
+  /* Short viewports: the lanes rise with the height (the work lane up to 8px, the education band
+     6px closer), so at 700px tall the chart is 184px and the list windows keep about 150px. */
+  :global([data-pinned]) .chart {
+    --lane-work: clamp(84px, calc(92px - (800px - 100svh) * 0.08), 92px);
+    --lane-edu: calc(var(--lane-work) + clamp(32px, calc(38px - (800px - 100svh) * 0.06), 38px));
+    flex: none;
+  }
+
+  :global([data-pinned]) .playhead {
+    display: block;
+  }
+
+  :global([data-pinned]) .chart__dims > :global([data-dim]) {
+    opacity: 0;
+  }
+
+  :global([data-pin-active]) .playhead {
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ruler__year,
+    .span,
+    .span__hatch,
+    .span__label {
+      transition: none;
+    }
+  }
+</style>

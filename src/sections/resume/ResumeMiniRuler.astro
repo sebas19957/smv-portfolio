@@ -1,0 +1,117 @@
+---
+/**
+ * Swipe-mode position strip: the timeline's years with one range per card (the three jobs, then
+ * education). The swipe controller marks the snapped card's range `data-current`. Decorative, and
+ * shown only in the swipe layout, where it sticks under the section eyebrow.
+ */
+import type { AccentKey } from '../../i18n/types';
+import { miniRanges, percent } from './resume-markup';
+import { rulerTicks, yearLabels } from './resume-timeline';
+import { EDUCATION_ACCENT, type ResumeView } from './resume-view';
+
+interface Props {
+  view: ResumeView;
+}
+
+const { view } = Astro.props;
+// Year boundaries and the NOW edge: in a December build the NOW edge is also the newest year's boundary.
+const scaleTicks = rulerTicks(view.timeline).filter((tick) => tick.kind === 'year' || tick.kind === 'now');
+const years = yearLabels(view.timeline);
+const accents: readonly AccentKey[] = [...view.jobs.map((job) => job.accent), EDUCATION_ACCENT];
+const ranges = miniRanges(view.timeline).map((range, i) => ({ ...range, accent: accents[i]! }));
+---
+
+<div class="mini" aria-hidden="true" data-resume-mini>
+  <div class="mini__scale">
+    <i class="mini__base"></i>
+    {scaleTicks.map((tick) => <i class="mini__tick" style={`left: ${percent(tick.x)};`}></i>)}
+    {years.map((year) => <span class="mini__year" style={`left: ${percent(year.x)};`}>{year.year}</span>)}
+    {ranges.map((range, i) => <i class:list={['mini__range', `accent-${range.accent}`]} style={`left: ${percent(range.left)}; width: ${percent(range.width)};`} data-mini-range={i}></i>)}
+  </div>
+</div>
+
+<style>
+  .mini {
+    display: none;
+    padding: 10px 24px 12px;
+  }
+
+  .mini__scale {
+    position: relative;
+    height: 40px;
+  }
+
+  .mini__base {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 14px;
+    height: 1px;
+    background: var(--line-strong);
+  }
+
+  .mini__tick {
+    position: absolute;
+    top: 14px;
+    width: 1px;
+    height: 6px;
+    margin-left: -0.5px;
+    background: var(--ink);
+  }
+
+  .mini__year {
+    position: absolute;
+    top: 22px;
+    transform: translateX(-50%);
+    font: 500 9px/1 var(--font-mono);
+    letter-spacing: 0.06em;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .mini__range {
+    position: absolute;
+    top: 11px;
+    height: 4px;
+    background: var(--app);
+    opacity: 0.35;
+    transform-origin: 50% 50%;
+    transition:
+      opacity 0.3s linear,
+      transform 0.3s var(--ease-out);
+  }
+
+  .mini__range[data-current] {
+    opacity: 1;
+    transform: scale(1, 1.5);
+  }
+
+  /* The snapped card's start, marked on the scale (12px tall once the range's 1.5 scale applies). */
+  .mini__range[data-current]::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -2px;
+    width: 1px;
+    height: 8px;
+    background: var(--accent);
+  }
+
+  /* ---------- Swipe only: sticks under the section eyebrow above the cards ---------- */
+  @media (max-width: 63.999rem) {
+    .mini {
+      display: block;
+      position: sticky;
+      top: var(--stuck-top);
+      z-index: 2;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mini__range {
+      transition: none;
+    }
+  }
+</style>

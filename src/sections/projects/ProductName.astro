@@ -1,0 +1,70 @@
+---
+/**
+ * A product's name: its lead part's title, the base word and the accent word on lines of their
+ * own. Each line clips its inner span, so the motion can slide the lines in and out. Soft hyphens
+ * stay in the text. The font size is capped so the longest word fits the head (`--xv-name-em`,
+ * preflight F10); the head is a size container.
+ */
+import type { ProjectText } from '../../i18n';
+import { nameWordEm } from './product-name';
+
+interface Props {
+  name: ProjectText['title'];
+}
+
+const { name } = Astro.props;
+const wordEm = nameWordEm(`${name.base} ${name.accent}`);
+---
+
+<h3 class="xv-name" style={`--xv-name-em: ${wordEm};`} data-xv-title>
+  {
+    name.base.trim() && (
+      <span class="xv-name__line" data-xv-line>
+        <span class="xv-name__in" data-xv-line-in>{name.base}</span>
+      </span>
+    )
+  }
+  <span class="xv-name__line" data-xv-line>
+    <span class="xv-name__in accent-word" data-xv-line-in>{name.accent}</span>
+  </span>
+</h3>
+
+<style>
+  /* A flex column: the lines' negative margins never collapse, so n lines take exactly n line heights. */
+  .xv-name {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+    font-family: var(--font-display);
+    font-weight: 620;
+    font-stretch: 118%;
+    font-size: min(clamp(28px, 8vw, 40px), 100cqi / var(--xv-name-em));
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+    color: var(--ink-strong);
+  }
+
+  /* The clip box reaches 0.1em past the line box, so accents and descenders are not cut. */
+  .xv-name__line {
+    display: block;
+    overflow: clip;
+    padding-block: 0.1em;
+    margin-block: -0.1em;
+  }
+
+  .xv-name__in {
+    display: block;
+  }
+
+  @media (min-width: 64rem) {
+    :global(.xv:not([data-pinned])) .xv-name {
+      font-size: min(clamp(32px, 3vw, 44px), 100cqi / var(--xv-name-em));
+    }
+  }
+
+  /* 6svh and a 28px floor (not 7.2svh and 32px): the longest products fit from 700px up (F10). */
+  :global([data-pinned]) .xv-name {
+    margin-top: var(--xv-name-gap);
+    font-size: min(clamp(28px, min(4.3vw, 6svh), 64px), 100cqi / var(--xv-name-em));
+  }
+</style>

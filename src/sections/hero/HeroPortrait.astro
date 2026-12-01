@@ -17,11 +17,12 @@ interface Props {
 }
 
 const { image, alt, statusLabel, statusValue, experienceLabel, experienceValue } = Astro.props;
-// Never upscale: candidate widths stop at the source width.
-const widths = [...new Set([300, 360, 420, 540, 720, 840].filter((w) => w < image.width).concat(image.width))];
+// Never upscale: candidate widths stop at the source width. 640 matches the 360px slot at the common
+// 1.75x mobile density, so those phones skip the 720 rendition.
+const widths = [...new Set([300, 360, 420, 540, 640, 720, 840].filter((w) => w < image.width).concat(image.width))];
 ---
 
-<figure class="figure" data-reveal>
+<figure class="figure" data-hero-item data-hero-portrait>
   <Picture
     src={image}
     alt={alt}
@@ -40,12 +41,12 @@ const widths = [...new Set([300, 360, 420, 540, 720, 840].filter((w) => w < imag
     <span class="figure__stat">
       <span class="hud-label text-faint">{statusLabel}</span>
       <span class="font-display figure__value">
-        {statusValue}<span class="figure__lamp" aria-hidden="true"></span>
+        {statusValue}<span class="figure__lamp" aria-hidden="true" data-hero-lamp></span>
       </span>
     </span>
     <span class="figure__stat">
       <span class="hud-label text-faint">{experienceLabel}</span>
-      <span class="font-display figure__value">{experienceValue}</span>
+      <span class="font-display figure__value" data-hero-count>{experienceValue}</span>
     </span>
   </figcaption>
 </figure>
@@ -94,6 +95,7 @@ const widths = [...new Set([300, 360, 420, 540, 720, 840].filter((w) => w < imag
 
   .figure__value {
     display: flex;
+    font-variant-numeric: tabular-nums;
     align-items: center;
     gap: 8px;
     font-size: 1.25rem;
@@ -111,16 +113,26 @@ const widths = [...new Set([300, 360, 420, 540, 720, 840].filter((w) => w < imag
   }
 
   /*
-   * Side by side from 1024px: the figure is pinned to the hero's bottom-right corner, its base on
-   * the hairline that closes the section, rising beside the copy.
+   * Side by side from 1024px: the hero grid stands the figure on its bottom-right corner (on the
+   * hairline that closes the section), rising into the second name line.
    */
   @media (min-width: 64rem) {
     .figure {
-      position: absolute;
-      right: 40px;
-      bottom: 0;
       width: clamp(280px, 28vw, 400px);
       margin: 0;
+    }
+
+    /*
+     * The figure sits in front of the name: its box and the portrait's transparent band let pointer
+     * input (text selection) through to the letters; only the status card keeps it.
+     */
+    .figure,
+    .figure :global(picture) {
+      pointer-events: none;
+    }
+
+    .figure__card {
+      pointer-events: auto;
     }
 
     /* Narrow side-by-side widths: keep the card over the figure, clear of the copy column. */

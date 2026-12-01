@@ -1,0 +1,270 @@
+---
+/**
+ * One series as a reading list: header (index, grid range, title, stats), a mini grid of its
+ * elements (swipe cards only), one row per skill with its full name and level meter, and the
+ * level spectrum. It is a swipe card on phones, a grid item in the static layout and a pinned step
+ * (`data-pin-step`) stacked in the side panel.
+ */
+import { fillTemplate, pad2, pad3 } from '../../i18n';
+import type { SkillsPlateCopy } from '../../i18n/types';
+import BrandLogo from '../../shared/ui/BrandLogo.astro';
+import { resolveBrandIcon } from '../../shared/ui/brand-icons';
+import LevelMeter from './LevelMeter.astro';
+import { seriesRange } from './sheet-layout';
+import { SKILL_SERIES, spectrumLines, type SeriesGroup } from './skills-model';
+import SkillElement from './SkillElement.astro';
+
+interface Props {
+  series: SeriesGroup;
+  plate: SkillsPlateCopy;
+  /** Localized series name. */
+  label: string;
+}
+
+const { series, plate, label } = Astro.props;
+const { stats } = series;
+const grid = seriesRange(series.category);
+const range = grid ? fillTemplate(plate.range, { c0: pad2(grid.c0), c1: pad2(grid.c1), r0: grid.r0, r1: grid.r1 }) : plate.rangeRow;
+const target = fillTemplate(plate.viewfinder.target, { series: label, range });
+const lines = spectrumLines(series.skills.map((skill) => skill.level));
+const AXIS = [0, 25, 50, 75, 100];
+---
+
+<li
+  id={`skills-series-${series.category}`}
+  class:list={['series', `accent-${series.accent}`]}
+  data-series={series.number - 1}
+  data-category={series.category}
+  data-pin-step={series.number}
+  data-vf-target={target}
+>
+  <header class="series__head">
+    <p class="hud-label series__index">
+      <span data-series-index>{fillTemplate(plate.series, { n: pad2(series.number), total: pad2(SKILL_SERIES.length) })}</span>
+      <span class="series__range" data-series-range>{range}</span>
+    </p>
+    <h3 class="font-display series__title" data-series-title>{label}</h3>
+    <p class="hud-label series__stats">
+      <span class="series__stat"><b data-stat="count">{pad2(stats.count)}</b> {plate.stats.count}</span>&nbsp;· <span class="series__stat">{plate.stats.mean} <b data-stat="mean">{pad3(stats.mean)}</b>%</span>&nbsp;· <span class="series__stat">{plate.stats.peak} <b data-stat="peak">{pad3(stats.peak)}</b>%</span>
+    </p>
+  </header>
+
+  <div class="series__cells" aria-hidden="true" data-series-cells>
+    {series.skills.map((skill) => <SkillElement index={skill.index} short={skill.short} level={skill.level} icon={skill.icon} accent={series.accent} />)}
+  </div>
+
+  <ol class="series__rows">
+    {
+      series.skills.map((skill) => (
+        <li class="series__row" data-row={skill.index}>
+          <BrandLogo icon={resolveBrandIcon(skill.icon)} class="series__logo" />
+          <span class="font-display series__name">{skill.name}</span>
+          <LevelMeter level={skill.level} label={skill.name} />
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="series__spectrum" aria-hidden="true" data-spectrum>
+    <p class="hud-label series__spectrum-label">
+      <span>{plate.spectrum.label}</span>
+      <span data-spectrum-label>{fillTemplate(plate.spectrum.lines, { lines: stats.distinct, low: stats.low, peak: stats.peak })}</span>
+    </p>
+    <div class="series__plot">
+      {
+        lines.map((line) => (
+          <i class="series__line" style={`left: ${line.level}%; height: ${8 + 8 * line.count}px;`} data-spectrum-line>
+            {line.count > 1 && <b>×{line.count}</b>}
+          </i>
+        ))
+      }
+    </div>
+    <p class="series__axis">{AXIS.map((value) => <span>{value}</span>)}</p>
+  </div>
+</li>
+
+<style>
+  .series {
+    container-type: inline-size;
+    scroll-margin-top: var(--stuck-top);
+  }
+
+  .series__index {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--faint);
+  }
+
+  /* The grid range only means something next to the pinned camera. */
+  .series__range {
+    display: none;
+  }
+
+  :global([data-pinned]) .series__range {
+    display: inline;
+  }
+
+  /* 40px, eased down only where a long single word ("Herramientas", 7.2em) would overflow the card. */
+  .series__title {
+    margin-top: 8px;
+    font-size: min(40px, 13.5cqi);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    color: var(--app-ink);
+  }
+
+  .series__stats {
+    margin-top: 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .series__stats b {
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+
+  /* A narrow card wraps the line between stats only, never inside one ("PEAK" / "095%"); the
+     no-break space before each "·" keeps the separator at the end of a line, not the start. */
+  .series__stat {
+    white-space: nowrap;
+  }
+
+  /* Swipe cards only (see SkillsSection): the series' own elements, hairlines overlapping. */
+  .series__cells {
+    display: none;
+  }
+
+  /*
+   * A row never truncates or wraps its name. The type scales with the list (container units) so the
+   * longest name ("React Testing Library", 10.3em) fits the room the meter column leaves at 36%:
+   * 64cqi minus the logo column and both gaps. Every row then keeps the same meter width.
+   */
+  .series__rows {
+    container: skills-rows / inline-size;
+    margin-top: 18px;
+  }
+
+  .series__row {
+    display: grid;
+    grid-template-columns: 26px 1fr minmax(80px, 36%);
+    align-items: center;
+    column-gap: 10px;
+    height: var(--row-h, auto);
+    min-height: 38px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  :global([data-pinned]) .series__row {
+    min-height: 0;
+  }
+
+  .series__row:first-child {
+    border-top: 1px solid var(--line);
+  }
+
+  /* Hovered in the pinned panel: the row and its sheet cell light together (skills-scene.ts). */
+  .series__row.is-hot {
+    background: color-mix(in srgb, var(--app) 10%, transparent);
+  }
+
+  .series__row :global(.series__logo) {
+    font-size: 17px;
+  }
+
+  .series__name {
+    font-stretch: 108%;
+    font-weight: 580;
+    font-size: clamp(10px, (64cqi - 46px) / 10.5, 14px);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    color: var(--ink-strong);
+  }
+
+  /*
+   * Below 236px of list (phones narrower than about 357px) the name sits at its 10px floor and would
+   * push the meter out of the card. The scale gives way instead: the meter keeps only its chip,
+   * which still reads the level (as does its aria-valuenow), and every chip stays the same width.
+   */
+  @container skills-rows (max-width: 236px) {
+    .series__row {
+      grid-template-columns: 26px 1fr auto;
+    }
+
+    .series__row :global(.meter__scale) {
+      display: none;
+    }
+  }
+
+  .series__spectrum {
+    margin-top: 18px;
+  }
+
+  .series__spectrum-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 10px;
+    color: var(--faint);
+  }
+
+  .series__plot {
+    position: relative;
+    height: 54px;
+    margin-top: 6px;
+    background:
+      linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 100% 1px no-repeat,
+      linear-gradient(to right, var(--line-strong) 1px, transparent 1px) 0 100% / 25% 7px repeat-x,
+      linear-gradient(to right, var(--line) 1px, transparent 1px) 0 100% / 5% 4px repeat-x;
+  }
+
+  .series__line {
+    position: absolute;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1.5px;
+    background: var(--app);
+    transform-origin: 50% 100%;
+  }
+
+  .series__line b {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    margin-bottom: 3px;
+    transform: translateX(-50%);
+    font: 600 9px/1 var(--font-mono);
+    letter-spacing: 0.02em;
+    color: var(--app-ink);
+  }
+
+  .series__axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    font: 500 9px/1 var(--font-mono);
+    letter-spacing: 0.06em;
+    color: var(--faint);
+  }
+
+  /* Swipe cards: the mini cell grid replaces the spectrum. */
+  @media (max-width: 63.999rem) {
+    .series__cells {
+      --u: 0.72px;
+      display: flex;
+      flex-wrap: wrap;
+      margin-top: 18px;
+      padding: 1px 0 0 1px;
+    }
+
+    .series__cells > :global([data-cell]) {
+      margin: -1px 0 0 -1px;
+    }
+
+    .series__spectrum {
+      display: none;
+    }
+  }
+</style>

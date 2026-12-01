@@ -1,11 +1,20 @@
 ---
 // Blocking no-flash guard: flags the document before first paint so reveal targets start hidden
-// (see base.css). A 3s fail-safe shows everything if the client bundle never runs.
+// (see base.css). A 3s fail-safe shows everything if the client bundle never runs (the preloader
+// takes it over while it is on screen). It also decides the preloader's quick mode: any visit after
+// the first one of the session (a reload, the other locale) gets the short version.
 ---
 
 <script is:inline>
-  document.documentElement.classList.add('js-motion');
-  window.__motionFailsafe = window.setTimeout(function () {
-    document.documentElement.classList.add('motion-failsafe');
-  }, 3000);
+  (function () {
+    var html = document.documentElement;
+    html.classList.add('js-motion');
+    try {
+      if (sessionStorage.getItem('smv:visited')) html.classList.add('preload-quick');
+      sessionStorage.setItem('smv:visited', '1');
+    } catch (e) {}
+    window.__motionFailsafe = window.setTimeout(function () {
+      html.classList.add('motion-failsafe');
+    }, 3000);
+  })();
 </script>

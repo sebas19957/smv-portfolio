@@ -1,4 +1,3 @@
-import gsap from 'gsap';
 import type Lenis from 'lenis';
 import { noop, type Dispose } from '../../shared/lib/dispose';
 import { NAV_H, clamp01, easeInOutCubic, easeOutExpo } from '../../shared/lib/motion';
@@ -17,6 +16,7 @@ import {
   type Pose,
   type RailSection,
 } from './rail-geometry';
+import gsap from '../../shared/motion/gsap';
 
 type Mode = 'full' | 'static' | null;
 

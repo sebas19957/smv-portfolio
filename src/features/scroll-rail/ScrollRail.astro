@@ -40,6 +40,7 @@ const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   aria-valuenow="0"
   aria-label={label}
   data-rail
+  data-cursor="hidden"
 >
   <div class="rail__frost" aria-hidden="true" data-rail-frost></div>
   <div class="rail__strip" aria-hidden="true" data-rail-strip></div>
@@ -70,7 +71,7 @@ const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   <div class="rail-ghost__bar" data-rail-ghost-bar></div>
 </div>
 
-<div class="rail-words" data-rail-words>
+<div class="rail-words" data-rail-words data-cursor="hidden">
   {
     words.map((word) => (
       <>
@@ -91,7 +92,7 @@ const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   }
 </div>
 
-<nav class="rail-static" aria-label={sectionsLabel}>
+<nav class="rail-static" aria-label={sectionsLabel} data-cursor="hidden">
   <div class="rail-static__pool" aria-hidden="true"></div>
   <ul class="rail-static__list">
     {
@@ -125,6 +126,25 @@ const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
   :global(html[data-ruler='static']) .rail-static {
     display: block;
+  }
+
+  /*
+   * While a pinned section holds the viewport (`data-pin-engaged`, set by mountPinnedSection) it
+   * brings its own HUD and progress bar: the heading stack, the queue and their contrast pools step
+   * aside (hidden once faded, so the word links take no clicks), and only the rail strip stays.
+   */
+  .rail-pools,
+  .rail-words {
+    transition: opacity 0.3s linear;
+  }
+
+  :global(html[data-pin-engaged]) .rail-pools,
+  :global(html[data-pin-engaged]) .rail-words {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.3s linear,
+      visibility 0s linear 0.3s;
   }
 
   /* Contrast pools behind the heading stack (top) and the queue (bottom). */

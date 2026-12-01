@@ -1,0 +1,253 @@
+---
+/**
+ * The blueprint sheet: all 57 elements laid out as a periodic table (`sheet-layout.ts`), one block
+ * per series, with the series captions, the AI lead, registration marks, the key and the legend.
+ * Everything is placed in sheet units (`--u`): the layouts scale it to the frame (static) or set
+ * 1px and move it with the camera (pinned). Decorative as a whole: the lists carry the content.
+ */
+import { pad2 } from '../../i18n';
+import type { SkillCategory, SkillsPlateCopy } from '../../i18n/types';
+import { blockBounds, CAPTIONS, cellPosition, FURNITURE } from './sheet-layout';
+import type { SeriesGroup } from './skills-model';
+import SkillElement from './SkillElement.astro';
+import SkillsKey from './SkillsKey.astro';
+import SkillsLegend from './SkillsLegend.astro';
+
+interface Props {
+  series: readonly SeriesGroup[];
+  plate: SkillsPlateCopy;
+  captionLabels: Readonly<Record<SkillCategory, string>>;
+  /** Mean level of every skill (legend). */
+  meanAll: number;
+}
+
+const { series, plate, captionLabels, meanAll } = Astro.props;
+
+const blocks = series.map((group) => {
+  const bounds = blockBounds(group.category);
+  return {
+    group,
+    style: `--x: ${bounds.x0}; --y: ${bounds.y0}; --w: ${bounds.x1 - bounds.x0}; --h: ${bounds.y1 - bounds.y0};`,
+    cells: group.skills.map((skill, slot) => {
+      const { x, y } = cellPosition(group.category, slot);
+      return { skill, at: { x: x - bounds.x0, y: y - bounds.y0 } };
+    }),
+  };
+});
+
+const captions = series.map((group) => {
+  const place = CAPTIONS[group.category];
+  return {
+    group,
+    place,
+    text: `${captionLabels[group.category]} · ${pad2(group.stats.count)}`,
+    style: `--x: ${place.x}; --y: ${place.y};${place.width ? ` --w: ${place.width};` : ''}`,
+  };
+});
+
+const aiAccent = series.find((group) => group.category === 'ai')?.accent ?? 'violet';
+const lead = FURNITURE.aiLead;
+const sample = series[0]?.skills[0];
+---
+
+<div class="skills-sheet" data-skills-sheet>
+  <div class="skills-sheet__paper" aria-hidden="true"></div>
+
+  {
+    blocks.map(({ group, style, cells }) => (
+      <div
+        class:list={['skills-sheet__block', `accent-${group.accent}`]}
+        style={style}
+        aria-hidden="true"
+        data-block
+        data-category={group.category}
+        data-series={group.number - 1}
+      >
+        {cells.map(({ skill, at }) => (
+          <SkillElement index={skill.index} short={skill.short} level={skill.level} icon={skill.icon} accent={group.accent} at={at} />
+        ))}
+      </div>
+    ))
+  }
+
+  {
+    captions.map(({ group, place, text, style }) =>
+      place.stacked ? (
+        <div
+          class:list={['skills-sheet__caption', 'skills-sheet__caption--stacked', `accent-${group.accent}`]}
+          style={style}
+          aria-hidden="true"
+          data-caption
+          data-category={group.category}
+        >
+          <span class="skills-sheet__caption-line">
+            <span class="skills-sheet__swatch" />
+            <span class="skills-sheet__number">{pad2(group.number)}</span>
+          </span>
+          <span class="skills-sheet__caption-line">{text}</span>
+        </div>
+      ) : (
+        <div
+          class:list={['skills-sheet__caption', place.alignEnd && 'skills-sheet__caption--end', `accent-${group.accent}`]}
+          style={style}
+          aria-hidden="true"
+          data-caption
+          data-category={group.category}
+        >
+          <span class="skills-sheet__swatch" />
+          <span class="skills-sheet__number">{pad2(group.number)}</span>
+          {text}
+        </div>
+      ),
+    )
+  }
+
+  <span
+    class:list={['skills-sheet__lead', `accent-${aiAccent}`]}
+    style={`--x: ${lead.x}; --y: ${lead.y}; --w: ${lead.w};`}
+    aria-hidden="true"
+    data-dimmable
+  ></span>
+
+  {
+    FURNITURE.registration.map(([x, y]) => (
+      <span class="skills-sheet__reg" style={`--x: ${x}; --y: ${y};`} aria-hidden="true">
+        <i />
+      </span>
+    ))
+  }
+
+  {sample && <SkillsKey copy={plate.key} sample={sample} accent={series[0].accent} />}
+  <SkillsLegend series={series} plate={plate} labels={captionLabels} meanAll={meanAll} />
+</div>
+
+<style>
+  .skills-sheet {
+    position: relative;
+    width: calc(1736 * var(--u));
+    height: calc(830 * var(--u));
+  }
+
+  /* Grid paper (56x64u, half a cell pitch) under the whole camera view, aligned to the sheet origin.
+     z-index -1 inside the camera's isolated stacking context: it never draws over the intro. */
+  .skills-sheet__paper {
+    --paper-line: color-mix(in srgb, var(--ink) 5%, transparent);
+    position: absolute;
+    z-index: -1;
+    inset: calc(-420 * var(--u));
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--paper-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+    background-size: calc(56 * var(--u)) calc(64 * var(--u));
+    background-position: calc(28 * var(--u)) calc(36 * var(--u));
+  }
+
+  .skills-sheet__block {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(var(--w) * var(--u));
+    height: calc(var(--h) * var(--u));
+  }
+
+  .skills-sheet__caption {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+    font: 600 calc(11 * var(--u)) / 1 var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--app-ink);
+  }
+
+  .skills-sheet__caption--stacked {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(7 * var(--u));
+  }
+
+  .skills-sheet__caption-line {
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--u));
+  }
+
+  .skills-sheet__caption--end {
+    width: calc(var(--w) * var(--u));
+    justify-content: flex-end;
+  }
+
+  .skills-sheet__swatch {
+    width: calc(9 * var(--u));
+    height: calc(9 * var(--u));
+    background: var(--app);
+  }
+
+  .skills-sheet__number {
+    color: var(--faint);
+  }
+
+  /* AI caption → strip: a 1px line ending in a 7u arrowhead. */
+  .skills-sheet__lead {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(var(--w) * var(--u));
+    height: 1px;
+    background: var(--app);
+  }
+
+  .skills-sheet__lead::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    top: calc(-4.5 * var(--u) + 0.5px);
+    border: calc(4.5 * var(--u)) solid transparent;
+    border-left: calc(7 * var(--u)) solid var(--app);
+    border-right: 0;
+  }
+
+  /* Registration marks: a 26u crosshair with a ring (carried over from the prototype). */
+  .skills-sheet__reg {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+    width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
+    margin: calc(-13 * var(--u)) 0 0 calc(-13 * var(--u));
+    pointer-events: none;
+  }
+
+  .skills-sheet__reg::before,
+  .skills-sheet__reg::after {
+    content: '';
+    position: absolute;
+    background: var(--line-strong);
+  }
+
+  .skills-sheet__reg::before {
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+  }
+
+  .skills-sheet__reg::after {
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+  }
+
+  .skills-sheet__reg i {
+    position: absolute;
+    inset: calc(6 * var(--u));
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+  }
+</style>

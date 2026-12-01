@@ -1,0 +1,335 @@
+---
+/**
+ * Pinned-mode instrument overlay: top bar (plate label, scroll hint, camera readout), the column
+ * and row rulers that track the camera, and the viewfinder that locks onto the framed series.
+ * Every moving part sits at the stage origin and is placed by the camera controller with
+ * `translate3d()` in stage pixels (ruler children are offset by their ruler's own origin).
+ * Decorative and `display: none` outside the pinned mode.
+ */
+import { fillTemplate } from '../../i18n';
+import type { SkillsPlateCopy } from '../../i18n/types';
+import { rulerMarks } from './sheet-layout';
+
+interface Props {
+  plate: SkillsPlateCopy;
+  /** Number of skills on the sheet. */
+  count: number;
+  /** Number of series. */
+  seriesCount: number;
+}
+
+const { plate, count, seriesCount } = Astro.props;
+const marks = rulerMarks();
+const overview = fillTemplate(plate.viewfinder.overview, { count, series: seriesCount });
+const all = fillTemplate(plate.viewfinder.all, { count });
+---
+
+<div class="skills-hud" aria-hidden="true" data-skills-hud>
+  <div class="skills-hud__bar">
+    <p class="hud-label skills-hud__label">{plate.label}</p>
+    <p class="hud-label skills-hud__hint" data-skills-hint>{plate.scrollHint}</p>
+    <p class="hud-label skills-hud__readout" data-skills-readout data-template={plate.readout}></p>
+  </div>
+
+  <span class="skills-hud__corner">{plate.rulerCorner}</span>
+
+  <div class="ruler ruler--x" data-ruler-x>
+    {
+      marks.columns.map((mark) => (
+        <span class="ruler__label" data-ruler-label data-col={mark.index} data-at={mark.at}>
+          <span>{mark.label}</span>
+        </span>
+      ))
+    }
+    {marks.columnEdges.map((at) => <span class="ruler__tick" data-ruler-tick data-at={at} />)}
+    <span class="ruler__hl" data-ruler-hl />
+  </div>
+
+  <div class="ruler ruler--y" data-ruler-y>
+    {
+      marks.rows.map((mark) => (
+        <span class="ruler__label" data-ruler-label data-row={mark.index} data-at={mark.at}>
+          <span>{mark.label}</span>
+        </span>
+      ))
+    }
+    {marks.rowEdges.map((at) => <span class="ruler__tick" data-ruler-tick data-at={at} />)}
+    <span class="ruler__hl" data-ruler-hl />
+  </div>
+
+  <div class="vf" data-vf data-overview={overview} data-all={all}>
+    <i class="vf__corner vf__corner--tl" data-vf-corner="tl"></i>
+    <i class="vf__corner vf__corner--tr" data-vf-corner="tr"></i>
+    <i class="vf__corner vf__corner--bl" data-vf-corner="bl"></i>
+    <i class="vf__corner vf__corner--br" data-vf-corner="br"></i>
+    <span class="vf__anchor" data-vf-tag-anchor><span class="vf__tag" data-vf-tag>{overview}</span></span>
+    <i class="vf__scan" data-vf-scan></i>
+  </div>
+</div>
+
+<style>
+  .skills-hud {
+    display: none;
+  }
+
+  :global([data-pinned]) .skills-hud {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .skills-hud__bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: var(--skills-hud-h);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    column-gap: 16px;
+    padding: 0 calc(22px + var(--skills-safe-right)) 0 22px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .skills-hud__label {
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .skills-hud__hint {
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .skills-hud__readout {
+    justify-self: end;
+    color: var(--accent-ink);
+    font-variant-numeric: tabular-nums;
+    white-space: pre;
+  }
+
+  .skills-hud__corner {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    top: var(--skills-hud-h);
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 24px;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+    font: 500 9px/1 var(--font-mono);
+    letter-spacing: 0.06em;
+    color: var(--faint);
+  }
+
+  /* `clip`, not `hidden`: not a scroll container, so nothing can scroll the marks out of step with the camera. */
+  .ruler {
+    position: absolute;
+    overflow: clip;
+    background: var(--bg);
+  }
+
+  .ruler--x {
+    left: 30px;
+    right: 0;
+    top: var(--skills-hud-h);
+    height: 24px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ruler--y {
+    left: 0;
+    top: calc(var(--skills-hud-h) + 24px);
+    bottom: var(--skills-bar-h);
+    width: 30px;
+    border-right: 1px solid var(--line);
+  }
+
+  /* Children start at the stage origin, so the controller writes stage coordinates. */
+  .ruler--x > * {
+    margin-left: -30px;
+  }
+
+  .ruler--y > * {
+    margin-top: calc(-1 * (var(--skills-hud-h) + 24px));
+  }
+
+  .ruler__label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font: 500 10px/1 var(--font-mono);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    color: var(--faint);
+    transition: color 0.25s linear;
+  }
+
+  .ruler--x .ruler__label {
+    top: 8px;
+  }
+
+  .ruler--x .ruler__label > span {
+    display: inline-block;
+    transform: translateX(-50%);
+  }
+
+  .ruler--y .ruler__label {
+    width: 30px;
+    text-align: center;
+  }
+
+  .ruler--y .ruler__label > span {
+    display: inline-block;
+    transform: translateY(-50%);
+  }
+
+  .ruler__label.is-on {
+    font-weight: 700;
+    color: var(--accent-ink);
+  }
+
+  .ruler__tick {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: var(--line-strong);
+  }
+
+  .ruler--x .ruler__tick {
+    top: 18px;
+    width: 1px;
+    height: 6px;
+  }
+
+  .ruler--y .ruler__tick {
+    left: 24px;
+    width: 6px;
+    height: 1px;
+  }
+
+  .ruler__hl {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: var(--accent);
+    transform-origin: 0 0;
+  }
+
+  .ruler--x .ruler__hl {
+    top: auto;
+    bottom: 0;
+    width: 1px;
+    height: 2px;
+  }
+
+  .ruler--y .ruler__hl {
+    left: auto;
+    right: 0;
+    width: 2px;
+    height: 1px;
+  }
+
+  .vf {
+    position: absolute;
+    inset: 0;
+  }
+
+  .vf__corner {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 18px;
+    height: 18px;
+  }
+
+  .vf__corner::before,
+  .vf__corner::after {
+    content: '';
+    position: absolute;
+    background: var(--accent);
+  }
+
+  .vf__corner::before {
+    width: 18px;
+    height: 2px;
+  }
+
+  .vf__corner::after {
+    width: 2px;
+    height: 18px;
+  }
+
+  .vf__corner--tr::before,
+  .vf__corner--tr::after,
+  .vf__corner--br::before,
+  .vf__corner--br::after {
+    right: 0;
+  }
+
+  .vf__corner--bl::before,
+  .vf__corner--bl::after,
+  .vf__corner--br::before,
+  .vf__corner--br::after {
+    bottom: 0;
+  }
+
+  /* Zero-size anchor at the framed box's top-right; the tag hangs from its right edge. */
+  .vf__anchor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .vf__tag {
+    position: absolute;
+    right: 0;
+    top: 0;
+    padding: 4px 7px;
+    background: var(--accent);
+    color: #000;
+    font: 600 10px/1 var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .vf__scan {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    background: var(--accent);
+    transform-origin: 0 0;
+    opacity: 0;
+  }
+
+  /* Compositor hints only while the pin is on screen (pinned-section toggles data-pin-active). */
+  :global([data-pin-active]) .ruler__label,
+  :global([data-pin-active]) .ruler__tick,
+  :global([data-pin-active]) .ruler__hl,
+  :global([data-pin-active]) .vf__corner,
+  :global([data-pin-active]) .vf__anchor {
+    will-change: transform;
+  }
+
+  :global([data-pin-active]) .vf__scan {
+    will-change: transform, opacity;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ruler__label {
+      transition: none;
+    }
+  }
+</style>

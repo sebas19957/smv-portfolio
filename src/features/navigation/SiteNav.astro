@@ -1,26 +1,26 @@
 ---
-import { SECTION_ORDER, type Locale, type UiCopy } from '../../i18n';
+import { SECTION_ORDER, pad2, type Locale, type UiCopy } from '../../i18n';
 import Icon from '../../shared/ui/Icon.astro';
+import SiteLogo from '../../shared/ui/SiteLogo.astro';
 import ThemeToggle from '../theme/ThemeToggle.astro';
 import LanguageSwitch from './LanguageSwitch.astro';
 
 interface Props {
   locale: Locale;
   ui: UiCopy;
-  logo: string;
   brand: string;
   ctaLabel: string;
 }
 
-const { locale, ui, logo, brand, ctaLabel } = Astro.props;
-const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
+const { locale, ui, brand, ctaLabel } = Astro.props;
+const links = SECTION_ORDER.map((id, i) => ({ id, label: ui.nav[id], index: pad2(i + 1) }));
 ---
 
 <nav id="site-nav" class="site-nav" aria-label={ui.navLabel} data-site-nav>
   <div class="site-nav__bar">
     <div class="site-nav__start" data-intro-item>
       <a class="site-nav__logo" href="#home" aria-label={brand}>
-        <span class="font-display site-nav__mark" aria-hidden="true">{logo}</span>
+        <SiteLogo height={18} />
       </a>
       <ul class="site-nav__links">
         {
@@ -33,13 +33,15 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
           ))
         }
       </ul>
+      {/* One shared active pill that slides between the links (site-nav.ts); inverts what it covers. */}
+      <span class="nav-indicator" aria-hidden="true" data-nav-indicator></span>
     </div>
 
     <div class="site-nav__end" data-intro-item>
       <div class="site-nav__wide">
         <LanguageSwitch locale={locale} label={ui.languageLabel} names={ui.languageNames} variant="bar" />
         <ThemeToggle label={ui.toggleTheme} />
-        <a class="site-nav__cta" href="#contact">{ctaLabel}</a>
+        <a class="site-nav__cta" href="#contact" data-magnetic="inner"><span>{ctaLabel}</span></a>
       </div>
       <div class="site-nav__narrow">
         <ThemeToggle label={ui.toggleTheme} />
@@ -58,20 +60,28 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
     </div>
   </div>
 
-  <div id="mobile-menu" class="mobile-menu" hidden data-mobile-menu>
+  {/* Scroll progress over the whole page (scaleX, site-nav.ts). */}
+  <span class="site-nav__progress" aria-hidden="true" data-nav-progress></span>
+
+  <div id="mobile-menu" class="mobile-menu" hidden data-mobile-menu data-lenis-prevent>
     <ul class="mobile-menu__links">
       {
         links.map((link) => (
-          <li>
-            <a class="hud-label mobile-menu__link" href={`#${link.id}`} data-nav-link={link.id} data-menu-close>
-              <span class="nav-link__pill">{link.label}</span>
+          <li class="mobile-menu__item">
+            <a class="mobile-menu__link" href={`#${link.id}`} data-nav-link={link.id} data-menu-close>
+              <span class="hud-label mobile-menu__index">{link.index}</span>
+              <span class="mobile-menu__mask">
+                <span class="font-display mobile-menu__label" data-menu-line>{link.label}</span>
+              </span>
             </a>
           </li>
         ))
       }
     </ul>
-    <a class="mobile-menu__cta" href="#contact" data-menu-close>{ctaLabel}</a>
-    <LanguageSwitch locale={locale} label={ui.languageLabel} names={ui.languageNames} variant="cells" />
+    <div class="mobile-menu__foot" data-menu-foot>
+      <a class="mobile-menu__cta" href="#contact" data-menu-close>{ctaLabel}</a>
+      <LanguageSwitch locale={locale} label={ui.languageLabel} names={ui.languageNames} variant="cells" />
+    </div>
   </div>
 </nav>
 
@@ -94,6 +104,10 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
     justify-content: space-between;
   }
 
+  .site-nav__start {
+    position: relative;
+  }
+
   .site-nav__start,
   .site-nav__end,
   .site-nav__wide,
@@ -113,19 +127,11 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
     align-items: center;
     padding-inline: 16px;
     border-right: 1px solid var(--line);
-    color: var(--ink-strong);
     transition: opacity 150ms var(--ease-standard);
   }
 
   .site-nav__logo:hover {
     opacity: 0.7;
-  }
-
-  .site-nav__mark {
-    font-size: 20px;
-    line-height: 1;
-    letter-spacing: -0.04em;
-    white-space: nowrap;
   }
 
   .site-nav__links {
@@ -154,10 +160,54 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
   }
 
   .nav-link:hover .nav-link__pill,
-  .mobile-menu__link:hover .nav-link__pill,
   [data-active='true'] > .nav-link__pill {
     background: var(--invert-bg);
     color: var(--invert-fg);
+  }
+
+  /*
+   * Shared indicator (mounted by site-nav.ts with motion on wide screens): a white block blended
+   * with difference over the bar, so whatever it covers reads inverted in both themes. It replaces
+   * the per-link pills, follows hover and settles back on the active link.
+   */
+  .nav-indicator {
+    display: none;
+  }
+
+  .site-nav[data-indicator] .nav-indicator {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100px;
+    background: #fff;
+    mix-blend-mode: difference;
+    pointer-events: none;
+    transform-origin: left center;
+    opacity: 0;
+  }
+
+  .site-nav[data-indicator] .nav-link .nav-link__pill,
+  .site-nav[data-indicator] .nav-link:hover .nav-link__pill {
+    background: transparent;
+    color: inherit;
+  }
+
+  .site-nav[data-indicator] .nav-link[data-active='true'] {
+    color: var(--ink);
+  }
+
+  /* Page progress hairline along the bar's bottom edge. */
+  .site-nav__progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
   }
 
   .site-nav__wide {
@@ -186,6 +236,10 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
     opacity: 0.8;
   }
 
+  .site-nav__cta > span {
+    display: block;
+  }
+
   .site-nav__burger {
     display: flex;
     width: 48px;
@@ -209,9 +263,28 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
     display: block;
   }
 
-  /* Mobile menu opens in flow under the bar: stacked HUD rows, full-width CTA, language cells. */
+  /* The page stays put under the open menu (Lenis is stopped too when it runs). */
+  :global(html.menu-open) {
+    overflow: hidden;
+  }
+
+  /*
+   * Mobile menu: a full-screen sheet hanging under the bar (the bar keeps the close button). It
+   * wipes down from the bar with clip-path and its links rise out of masks (site-nav.ts); rows are
+   * ruled like the page, labels set large in the display face.
+   */
   .mobile-menu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: flex;
+    height: calc(100dvh - var(--nav-h));
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-top: 1px solid var(--line);
+    background: var(--bg);
   }
 
   .mobile-menu[hidden] {
@@ -219,22 +292,62 @@ const links = SECTION_ORDER.map((id) => ({ id, label: ui.nav[id] }));
   }
 
   .mobile-menu__links {
-    padding-block: 8px;
+    flex: 1;
+    padding-block: 8px 24px;
+  }
+
+  .mobile-menu__item + .mobile-menu__item {
+    border-top: 1px solid var(--line);
   }
 
   .mobile-menu__link {
     display: flex;
-    padding: 10px 12px;
-    color: var(--muted);
+    align-items: baseline;
+    gap: 16px;
+    padding: 10px 24px;
+    color: var(--ink);
   }
 
-  .mobile-menu__link:hover {
-    color: var(--ink);
+  .mobile-menu__index {
+    flex: none;
+    width: 2ch;
+    color: var(--faint);
+  }
+
+  .mobile-menu__mask {
+    display: block;
+    min-width: 0;
+    overflow: clip;
+  }
+
+  /* The padding keeps accents and descenders inside the mask. */
+  .mobile-menu__label {
+    display: block;
+    padding-block: 0.08em;
+    font-size: clamp(1.75rem, 8.5vw, 3rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+
+  .mobile-menu__link:hover .mobile-menu__label,
+  .mobile-menu__link[data-active='true'] .mobile-menu__label {
+    color: var(--accent-ink);
+  }
+
+  .mobile-menu__link[data-active='true'] .mobile-menu__index {
+    color: var(--accent-ink);
+  }
+
+  .mobile-menu__foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
   }
 
   .mobile-menu__cta {
     display: flex;
-    height: 44px;
+    height: 48px;
     align-items: center;
     justify-content: center;
     background: var(--invert-bg);

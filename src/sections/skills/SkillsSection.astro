@@ -1,11 +1,24 @@
 ---
-import { pad2, sectionIndex, type PortfolioContent, type SkillCategory } from '../../i18n';
-import FilterBar from '../../features/collection-filter/FilterBar.astro';
+/**
+ * Skills: a periodic table of the 57 skills plus one reading list per series. Three layouts share
+ * this markup (all content in reading order in every one of them):
+ * - swipe (under 64rem): intro and note, a sticky category bar, then one scroll-snap card per
+ *   series with its mini cell grid and full meters. CSS only, with or without JS;
+ * - static (64rem and up, not pinned; reduced motion, short viewports, no JS): intro and note over
+ *   the sheet scaled to the frame, the category bar, then the series lists in a grid;
+ * - pinned (`data-pinned`, set by the pinned-section controller): the stage sticks, the camera
+ *   flies over the 1:1 sheet under the HUD and the side panel reads the framed series.
+ */
+import { fillTemplate, sectionIndex, type PortfolioContent } from '../../i18n';
 import RichText from '../../shared/ui/RichText.astro';
-import { SECTION_ACCENTS } from '../section-accents';
-import { resolveBrandIcon } from '../../shared/ui/brand-icons';
 import Section from '../../shared/ui/Section.astro';
-import SkillCell from './SkillCell.astro';
+import { SECTION_ACCENTS } from '../section-accents';
+import { FURNITURE } from './sheet-layout';
+import { groupSkills, seriesStats } from './skills-model';
+import SkillsCategoryBar from './SkillsCategoryBar.astro';
+import SkillSeries from './SkillSeries.astro';
+import SkillsHud from './SkillsHud.astro';
+import SkillsSheet from './SkillsSheet.astro';
 
 interface Props {
   content: PortfolioContent;
@@ -14,77 +27,91 @@ interface Props {
 const { content } = Astro.props;
 const { copy, profile, locale } = content;
 const { skills, ui } = copy;
+const { plate } = skills;
 
-const CATEGORY_ACCENT: Record<SkillCategory, string> = {
-  frontend: 'accent-blue',
-  backend: 'accent-vermilion',
-  mobile: 'accent-green',
-  devops: 'accent-amber',
-  cloud: 'accent-teal',
-  tools: 'accent-orange',
-  ai: 'accent-violet',
-};
-const categories = Object.keys(skills.categories) as SkillCategory[];
-const filterOptions = [
-  { value: 'all', label: skills.allLabel },
-  ...categories.map((category) => ({ value: category, label: skills.categories[category] })),
-];
+const series = groupSkills(profile.skills, locale);
+const total = profile.skills.length;
+const meanAll = seriesStats(profile.skills.map((skill) => skill.level)).mean;
+const meta = fillTemplate(plate.meta, { count: total, series: series.length });
+const { intro, note } = FURNITURE;
 ---
 
-<Section
-  id="skills"
-  index={sectionIndex('skills')}
-  label={ui.nav.skills}
-  aside={skills.subtitle}
->
-  <div class="skills-intro section-pad">
-    <div class="skills-intro__copy">
-      <h2 class="heading-xl" data-reveal><RichText text={skills.heading} accent={SECTION_ACCENTS.skills} /></h2>
-      <p class="lead skills-intro__lead" data-reveal>{skills.description}</p>
-      <aside class:list={['skills-note', `accent-${SECTION_ACCENTS.skills}`]} aria-labelledby="skills-note-label" data-reveal>
-        <p id="skills-note-label" class="hud-label skills-note__label">{skills.note.label}</p>
-        <p class="skills-note__text">{skills.note.text}</p>
-      </aside>
-      <div data-reveal>
-        <FilterBar scope="skills" label={skills.title} options={filterOptions} class="skills-intro__filter" />
+<Section id="skills" index={sectionIndex('skills')} label={ui.nav.skills} aside={skills.subtitle}>
+  <div class="skills" data-skills data-pin-track>
+    <div class="skills__stage" data-pin-stage>
+      <SkillsHud plate={plate} count={total} seriesCount={series.length} />
+
+      <div class="skills__lens section-pad" data-skills-lens>
+        <div class="skills__cam" data-skills-cam>
+          <div class="skills-intro" style={`--x: ${intro.x}; --y: ${intro.y}; --w: ${intro.w};`} data-dimmable>
+            <h2 class="heading-xl skills-intro__heading" data-reveal><RichText text={skills.heading} accent={SECTION_ACCENTS.skills} /></h2>
+            <p class="lead skills-intro__lead" data-reveal>{skills.description}</p>
+            <p class="hud-label skills-intro__meta">{meta}</p>
+          </div>
+
+          <aside
+            class:list={['skills-note', `accent-${SECTION_ACCENTS.skills}`]}
+            style={`--x: ${note.x}; --y: ${note.y}; --w: ${note.w}; --h: ${note.h};`}
+            aria-labelledby="skills-note-label"
+            data-dimmable
+          >
+            <p id="skills-note-label" class="hud-label skills-note__label">{skills.note.label}</p>
+            <p class="skills-note__text">{skills.note.text}</p>
+          </aside>
+
+          <SkillsSheet series={series} plate={plate} captionLabels={skills.categories} meanAll={meanAll} />
+        </div>
+      </div>
+
+      <SkillsCategoryBar series={series} plate={plate} labels={skills.categories} />
+
+      <div class="skills-panel" data-skills-panel>
+        <i class="tick skills-panel__tick skills-panel__tick--start" aria-hidden="true"></i>
+        <i class="tick skills-panel__tick skills-panel__tick--end" aria-hidden="true"></i>
+        <ol class="skills-panel__list" aria-label={skills.title} data-swipe-track>
+          {series.map((group) => <SkillSeries series={group} plate={plate} label={skills.categories[group.category]} />)}
+        </ol>
       </div>
     </div>
   </div>
-  <ol class="hairline-grid skills-grid" data-reveal-group data-filter-scope="skills">
-    {
-      profile.skills.map((skill, i) => (
-        <SkillCell
-          index={pad2(i + 1)}
-          icon={resolveBrandIcon(skill.icon)}
-          name={typeof skill.name === "string" ? skill.name : skill.name[locale]}
-          level={skill.level}
-          category={skill.category}
-          categoryLabel={skills.categories[skill.category]}
-          accentClass={CATEGORY_ACCENT[skill.category]}
-        />
-      ))
-    }
-  </ol>
 </Section>
 
 <style>
-  /* Statement block in the reference's intro idiom: heading, lead and the category filter. */
-  .skills-intro__copy {
-    min-width: 0;
+  /* Width the scroll rail strip takes from the frame's right edge (0 where the frame has side margins). */
+  @property --skills-safe-right {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+
+  .skills {
+    --skills-hud-h: clamp(36px, 5svh, 44px);
+    --skills-bar-h: clamp(44px, 6svh, 54px);
+  }
+
+  /* 60px: the fixed rail strip (ScrollRail.astro, RAIL_LAYOUT.railW). Not `--rail-pool-w`, which is
+     the ~430px contrast pool behind the rail's heading stack, not a full-height strip. */
+  :global(html[data-ruler='on']) .skills {
+    --skills-safe-right: max(0px, calc(60px - max(0px, (100vw - var(--frame-max)) / 2)));
+  }
+
+  /* The sheet's grid paper sits at z-index -1 inside this context, under the intro and the cells. */
+  .skills__cam {
+    isolation: isolate;
   }
 
   .skills-intro__lead {
     margin-top: 20px;
   }
 
-  .skills-intro :global(.skills-intro__filter) {
-    margin-top: 32px;
+  .skills-intro__meta {
+    margin-top: 16px;
+    color: var(--faint);
   }
 
   /* Editor's-note aside: hairline box with an accent spine, set apart from the lead copy. */
   .skills-note {
     max-width: 36rem;
-    margin-top: 28px;
     padding: 18px 20px 20px;
     border: 1px solid var(--line);
     border-left: 2px solid var(--app);
@@ -102,48 +129,186 @@ const filterOptions = [
     color: var(--ink);
   }
 
-  /* Wide screens: the note sits beside the heading and lead, bottom-aligned with the lead. */
+  /* Corner ticks of the pinned side panel. */
+  .skills-panel__tick {
+    display: none;
+  }
+
+  /* ---------- Swipe: phones and tablets, CSS scroll-snap only ---------- */
+  @media (max-width: 63.999rem) {
+    .skills__lens.section-pad {
+      padding-bottom: 32px;
+    }
+
+    .skills__cam > :global([data-skills-sheet]) {
+      display: none;
+    }
+
+    .skills-note {
+      margin-top: 32px;
+    }
+
+    .skills-panel__list {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 24px;
+      scrollbar-width: none;
+      padding: 24px 24px 56px;
+    }
+
+    .skills-panel__list::-webkit-scrollbar {
+      display: none;
+    }
+
+    .skills-panel__list > :global(.series) {
+      flex: 0 0 min(88%, 26rem);
+      scroll-snap-align: start;
+      padding: 20px 16px;
+      border: 1px solid var(--line);
+      background: var(--bg-raised);
+    }
+  }
+
+  /* ---------- Static: wide screens without the pin ---------- */
   @media (min-width: 64rem) {
-    .skills-intro__copy {
+    /* The sheet is 1736 units wide and fills the lens: one unit is 1/1736 of its content width. */
+    .skills:not([data-pinned]) .skills__lens {
+      --u: calc(100cqi / 1736);
+      container-type: inline-size;
+      overflow: clip;
+    }
+
+    .skills:not([data-pinned]) .skills__cam {
       display: grid;
       grid-template-columns: minmax(0, 36rem) minmax(0, 27rem);
-      /* The taller note takes the slack in the second row, so the lead stays under the heading. */
-      grid-template-rows: auto 1fr;
       justify-content: space-between;
-      column-gap: 48px;
+      align-items: start;
+      gap: 56px 48px;
     }
 
-    .skills-intro__copy > :global(*) {
-      grid-column: 1;
-    }
-
-    .skills-intro__copy > .skills-note {
-      grid-column: 2;
-      grid-row: 1 / span 2;
-      align-self: start;
-      margin-top: 0;
-    }
-
-    .skills-intro__copy > :last-child {
+    .skills:not([data-pinned]) .skills__cam > :global([data-skills-sheet]) {
       grid-column: 1 / -1;
     }
-  }
 
-  /* Two columns from the smallest screens: the long skill list would otherwise run very tall on a phone. */
-  .skills-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border-top: 1px solid var(--line);
-  }
+    .skills:not([data-pinned]) .skills-panel {
+      padding: 40px 40px 80px;
+    }
 
-  @media (min-width: 64rem) {
-    .skills-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    .skills:not([data-pinned]) .skills-panel__list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 32px 28px;
     }
   }
 
-  @media (min-width: 80rem) {
-    .skills-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
+  /* ---------- Pinned: the stage sticks (pinned.css), the camera flies over the 1:1 sheet ---------- */
+  /* `clip`, not `hidden`: not a scroll container, so find-in-page or a screen reader cannot scroll
+     the sheet out from under the camera. Absolutely positioned, the lens still makes its own
+     formatting context. */
+  :global([data-pinned]) .skills__lens {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    padding: 0;
+  }
+
+  :global([data-pinned]) .skills__cam {
+    --u: 1px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1736px;
+    height: 830px;
+    transform-origin: 0 0;
+  }
+
+  :global([data-pinned]) .skills-intro {
+    position: absolute;
+    left: calc(var(--x) * 1px);
+    top: calc(var(--y) * 1px);
+    width: calc(var(--w) * 1px);
+  }
+
+  :global([data-pinned]) .skills-intro__heading {
+    max-width: none;
+    font-size: 64px;
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+  }
+
+  :global([data-pinned]) .skills-intro__lead {
+    max-width: 520px;
+    margin-top: 14px;
+    font-size: 15.5px;
+    line-height: 1.5;
+  }
+
+  :global([data-pinned]) .skills-intro__meta {
+    margin-top: 12px;
+    color: var(--accent-ink);
+  }
+
+  /* The note sits on the sheet's bottom edge (FURNITURE.note: y + h = 830) and grows upward. Its
+     726x128 box holds both languages (four Spanish lines take 127px); a longer text rises into the
+     empty band above it, clear of blocks and captions up to FURNITURE.noteTopLimit (y 668). */
+  :global([data-pinned]) .skills-note {
+    position: absolute;
+    left: calc(var(--x) * 1px);
+    top: auto;
+    bottom: 0;
+    width: calc(var(--w) * 1px);
+    max-width: none;
+    min-height: calc(var(--h) * 1px);
+    padding: 10px 16px 10px 18px;
+  }
+
+  :global([data-pinned]) .skills-note__text {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* Side panel: opened and resized by the scene (width, clip-path); one series shown at a time. */
+  :global([data-pinned]) .skills-panel {
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--skills-hud-h) + 24px + 14px);
+    bottom: calc(var(--skills-bar-h) + 14px);
+    right: calc(18px + var(--skills-safe-right));
+    width: 360px;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--bg-raised);
+    clip-path: inset(0% 0% 0px 100%);
+  }
+
+  :global([data-pinned]) .skills-panel__tick {
+    display: block;
+    top: -6px;
+  }
+
+  .skills-panel__tick--start {
+    left: -6px;
+  }
+
+  .skills-panel__tick--end {
+    right: -6px;
+  }
+
+  /* Inactive series stay in the accessibility tree: hidden with opacity only. */
+  :global([data-pinned]) .skills-panel__list > :global(.series) {
+    position: absolute;
+    inset: 20px 22px auto;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global([data-pinned]) .skills-panel__list > :global(.series[data-active]) {
+    opacity: 1;
+    pointer-events: auto;
   }
 </style>

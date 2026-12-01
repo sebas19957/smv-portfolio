@@ -5,3 +5,5 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./system.css";
+@import "../shared/motion/pinned/pinned.css";
+@import "../features/text-motion/text-motion.css";

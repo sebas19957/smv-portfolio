@@ -1,11 +1,27 @@
 ---
-import { pad2, sectionIndex, type PortfolioContent } from '../../i18n';
+/**
+ * Resume: the dimension line ("cota"). The heading and lead stay in flow above the pin track, so
+ * `#resume` lands on the heading and the pin starts one heading-height lower (a heading inside the
+ * stage would leave about two list lines visible at 1280x700). Three layouts share this markup, all
+ * content in reading order in every one of them (heading, lead, span buttons, panels):
+ * - swipe (under 64rem): a sticky mini ruler, then one scroll-snap card per job plus one for
+ *   education. CSS only, with or without JS;
+ * - static (64rem and up, not pinned; reduced motion, short viewports, no JS): the chart in flow,
+ *   every span read, then the panels as stacked blocks with their lists fully expanded;
+ * - pinned (`data-pinned`, set by the pinned-section controller): the stage sticks with the HUD
+ *   and the chart over one panel at a time, read through masked windows.
+ */
+import { sectionIndex, type PortfolioContent } from '../../i18n';
 import RichText from '../../shared/ui/RichText.astro';
-import { SECTION_ACCENTS } from '../section-accents';
 import Section from '../../shared/ui/Section.astro';
-import SubBar from '../../shared/ui/SubBar.astro';
-import EducationCell from './EducationCell.astro';
-import ExperienceRow from './ExperienceRow.astro';
+import { SECTION_ACCENTS } from '../section-accents';
+import { monthOf } from './resume-dates';
+import { buildResumeView } from './resume-view';
+import ResumeChart from './ResumeChart.astro';
+import ResumeEducationPanel from './ResumeEducationPanel.astro';
+import ResumeHud from './ResumeHud.astro';
+import ResumeJobPanel from './ResumeJobPanel.astro';
+import ResumeMiniRuler from './ResumeMiniRuler.astro';
 
 interface Props {
   content: PortfolioContent;
@@ -14,65 +30,111 @@ interface Props {
 const { content } = Astro.props;
 const { copy, profile } = content;
 const { resume, ui } = copy;
+const { timeline } = resume;
 
-const experience = profile.experience.flatMap((fact) => {
-  const entry = resume.experience.find((item) => item.id === fact.id);
-  return entry ? [{ fact, entry }] : [];
-});
+// "Present" is the build month: durations and the NOW edge follow the date of the build.
+const view = buildResumeView(profile, resume, monthOf(new Date()));
+const panelCopy = {
+  workHeading: resume.workHeading,
+  tasksLabel: resume.tasksLabel,
+  achievementsLabel: resume.achievementsLabel,
+  presentLabel: resume.presentLabel,
+  timeline,
+};
 ---
 
-<Section
-  id="resume"
-  index={sectionIndex('resume')}
-  label={ui.nav.resume}
-  aside={`${resume.workHeading} · ${resume.educationHeading}`}
->
-  <div class="section-pad">
+<Section id="resume" index={sectionIndex('resume')} label={ui.nav.resume} aside={`${resume.workHeading} · ${resume.educationHeading}`}>
+  <div class="section-pad resume-intro">
     <h2 class="heading-xl" data-reveal><RichText text={resume.heading} accent={SECTION_ACCENTS.resume} /></h2>
-    <p class="lead resume__lead" data-reveal>{resume.subtitle}</p>
+    <p class="lead resume-intro__lead" data-reveal>{resume.subtitle}</p>
   </div>
 
-  <SubBar index={`${sectionIndex('resume')}.1`} label={resume.workHeading} aside={pad2(experience.length)} />
-  <div class="resume__experience">
-    {
-      experience.map(({ fact, entry }, i) => (
-        <ExperienceRow
-          index={pad2(i + 1)}
-          fact={fact}
-          entry={entry}
-          tasksLabel={resume.tasksLabel}
-          achievementsLabel={resume.achievementsLabel}
-          presentLabel={resume.presentLabel}
-        />
-      ))
-    }
+  <div class="resume" data-resume data-pin-track data-now={view.now} data-now-text={timeline.now} data-duration={JSON.stringify(timeline.duration)}>
+    <div class="resume__stage" data-pin-stage>
+      <ResumeHud workHeading={resume.workHeading} educationHeading={resume.educationHeading} scale={timeline.scale} scrollHint={timeline.scrollHint} />
+      <ResumeChart view={view} timeline={timeline} workHeading={resume.workHeading} educationHeading={resume.educationHeading} />
+      <ResumeMiniRuler view={view} />
+      <ol class="resume__panels" aria-label={resume.title} data-swipe-track>
+        {view.jobs.map((job) => <ResumeJobPanel job={job} total={view.jobs.length} copy={panelCopy} />)}
+        <ResumeEducationPanel education={view.education} step={view.jobs.length} heading={resume.educationHeading} period={view.educationPeriod} timeline={timeline} />
+      </ol>
+    </div>
   </div>
-
-  <SubBar index={`${sectionIndex('resume')}.2`} label={resume.educationHeading} aside={pad2(resume.education.length)} />
-  <ol class="hairline-grid resume__education" data-reveal-group>
-    {
-      resume.education.map((item, i) => (
-        <EducationCell index={pad2(i + 1)} item={item} categoryLabel={resume.educationCategories[item.category]} />
-      ))
-    }
-  </ol>
 </Section>
 
 <style>
-  .resume__lead {
+  .resume {
+    --resume-hud-h: clamp(36px, 5svh, 44px);
+  }
+
+  .resume-intro__lead {
     margin-top: 20px;
   }
 
-  .resume__experience {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    background: var(--line);
+  /* ---------- Swipe: phones and tablets, CSS scroll-snap only ---------- */
+  @media (max-width: 63.999rem) {
+    .resume-intro.section-pad {
+      padding-bottom: 32px;
+    }
+
+    .resume__panels {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 24px;
+      scrollbar-width: none;
+      padding: 24px 24px 56px;
+    }
+
+    .resume__panels::-webkit-scrollbar {
+      display: none;
+    }
+
+    .resume__panels > :global(.resume-panel) {
+      flex: 0 0 min(88%, 26rem);
+      scroll-snap-align: start;
+      padding: 0 16px;
+      border: 1px solid var(--line);
+      background: var(--bg-raised);
+    }
   }
 
-  @media (min-width: 48rem) {
-    .resume__education {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* ---------- Static: wide screens without the pin, panels as stacked blocks ---------- */
+  /* Each block opens on a hairline; the first one's is the chart's bottom edge. */
+  @media (min-width: 64rem) {
+    .resume:not([data-pinned]) .resume__panels > :global(.resume-panel + .resume-panel) {
+      border-top: 1px solid var(--line);
     }
+  }
+
+  /* ---------- Pinned: the stage sticks (pinned.css); one panel shown at a time ---------- */
+  /* Beats pinned.css's zero-specificity `flow-root`. */
+  :global([data-pinned]) .resume__stage {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :global([data-pinned]) .resume__panels {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Inactive panels stay in the accessibility tree: hidden with opacity only. */
+  :global([data-pinned]) .resume__panels > :global(.resume-panel) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global([data-pinned]) .resume__panels > :global(.resume-panel[data-active]) {
+    opacity: 1;
+    pointer-events: auto;
   }
 </style>

@@ -14,6 +14,7 @@ interface Props {
 const { content } = Astro.props;
 const { copy, profile, locale } = content;
 const { about, ui } = copy;
+const [statement, ...bio] = about.bio;
 const cvOptions = (['en', 'es'] as const).map((code) => ({
   label: about.cvButtons[code],
   href: profile.cv[code],
@@ -28,14 +29,15 @@ const cvOptions = (['en', 'es'] as const).map((code) => ({
   label={ui.nav.about}
   aside={profile.location}
 >
-  <div class="about section-pad">
+  <div class="about section-pad" data-about>
     <div class="about__copy">
       <h2 class="heading-xl" data-reveal><RichText text={about.heading} accent={SECTION_ACCENTS.about} /></h2>
-      <p class="hud-label about__role text-faint" data-reveal>{about.role} · {profile.location}</p>
+      <p class="hud-label about__role text-faint" data-about-decode>{about.role} · {profile.location}</p>
+      {statement && <p class="about__statement" data-about-statement>{statement}</p>}
       <div class="about__bio">
-        {about.bio.map((paragraph) => <p class="about__text" data-reveal>{paragraph}</p>)}
+        {bio.map((paragraph) => <p class="about__text" data-reveal>{paragraph}</p>)}
       </div>
-      <p class="hud-label about__languages" data-reveal>
+      <p class="hud-label about__languages" data-about-decode>
         <span class="text-faint">{about.languages.label}</span>
         <span class="text-muted">{about.languages.value}</span>
       </p>
@@ -52,13 +54,13 @@ const cvOptions = (['en', 'es'] as const).map((code) => ({
         />
       </div>
     </div>
-    <figure class="about__media" data-reveal>
+    <figure class="about__media" data-about-portrait>
       <MediaFrame
         image={images.profileAbout}
         alt={about.portraitAlt}
         aspect="4 / 5"
-        widths={[360, 480, 720, 960]}
-        sizes="(min-width: 1280px) 400px, (min-width: 640px) 400px, calc(100vw - 48px)"
+        widths={[360, 480, 640, 720, 960]}
+        sizes="(min-width: 1280px) 480px, (min-width: 1024px) 38vw, (min-width: 640px) 400px, calc(100vw - 48px)"
         position="50% 25%"
       />
     </figure>
@@ -80,13 +82,26 @@ const cvOptions = (['en', 'es'] as const).map((code) => ({
     margin-top: 20px;
   }
 
-  /* One size and rhythm for every paragraph; only the opener is set in ink. */
+  /* The opening paragraph, set as a statement in the display face (its words brighten on scroll). */
+  .about__statement {
+    max-width: 40rem;
+    margin-top: 36px;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-stretch: 118%;
+    font-size: clamp(1.5rem, 2.4vw, 2.25rem);
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    text-wrap: pretty;
+  }
+
   .about__bio {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    max-width: 38rem;
-    margin-top: 24px;
+    max-width: 36rem;
+    margin-top: 32px;
   }
 
   .about__text {
@@ -96,15 +111,11 @@ const cvOptions = (['en', 'es'] as const).map((code) => ({
     text-wrap: pretty;
   }
 
-  .about__text:first-child {
-    color: var(--ink);
-  }
-
   .about__languages {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 12px;
-    margin-top: 20px;
+    margin-top: 24px;
   }
 
   .about__cv {
@@ -117,15 +128,31 @@ const cvOptions = (['en', 'es'] as const).map((code) => ({
     flex-shrink: 0;
   }
 
-  @media (min-width: 80rem) {
+  /*
+   * Wide screens: a 12-column plan. The portrait holds columns 1–5 and stays stuck below the nav
+   * and the section eyebrow while the copy (columns 7–12) scrolls past; it never grows taller than
+   * the room left under them, so it is always seen whole.
+   */
+  @media (min-width: 64rem) {
     .about {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: 24px;
+      align-items: start;
+    }
+
+    .about__copy {
+      grid-column: 7 / -1;
+      grid-row: 1;
     }
 
     .about__media {
-      width: 400px;
+      --about-top: calc(var(--stuck-top) + 32px);
+      position: sticky;
+      top: var(--about-top);
+      grid-column: 1 / span 5;
+      grid-row: 1;
+      max-width: min(100%, calc((100svh - var(--about-top) - 32px) * 4 / 5));
     }
   }
 </style>

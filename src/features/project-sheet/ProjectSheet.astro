@@ -1,10 +1,15 @@
 ---
 /**
  * Project detail sheet: one native <dialog> (modal: focus trap, ESC, inert page) that slides up
- * almost to the top of the viewport. Its content is mounted from the per-project <template>s
- * rendered by the projects section. Includes an image lightbox.
+ * almost to the top of the viewport. Its content is mounted from the per-project fragments
+ * prerendered under `src` (see `project-sheet.ts`). Includes an image lightbox.
  */
 import Icon from '../../shared/ui/Icon.astro';
+// Never rendered here: imported only so the page hosting the dialog carries the styles of the
+// fragments it mounts (their markup keeps the scoped `data-astro-cid-*` attributes). The production
+// build already bundles them into the page's single stylesheet (`cssCodeSplit: false`); in dev,
+// styles only reach a page through its own module graph, so without this the sheet is unstyled.
+import '../../sections/projects/ProjectDetail.astro';
 
 interface Props {
   sectionIndex: string;
@@ -12,12 +17,16 @@ interface Props {
   closeLabel: string;
   previousLabel: string;
   nextLabel: string;
+  /** Base URL of this locale's sheet fragments (slug + `/` is appended). */
+  src: string;
+  /** Projects that have a sheet. */
+  slugs: readonly string[];
 }
 
-const { sectionIndex, sectionLabel, closeLabel, previousLabel, nextLabel } = Astro.props;
+const { sectionIndex, sectionLabel, closeLabel, previousLabel, nextLabel, src, slugs } = Astro.props;
 ---
 
-<dialog class="sheet" data-project-sheet>
+<dialog class="sheet" data-project-sheet data-sheet-src={src} data-sheet-slugs={slugs.join(' ')}>
   <div class="sheet__panel">
     <div class="sheet__bar">
       <p class="hud-label sheet__crumb">

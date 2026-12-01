@@ -1,0 +1,115 @@
+---
+/**
+ * Level meter: a miniature of the page rail in the item colour. A 1px baseline with ticks every
+ * 5% (major every 25%); up to the level a 3px fill runs along it, the ticks switch to full ink and
+ * a glowing needle stands at the level; a solid chip reads the level as "095%". Everything renders
+ * at its level from CSS alone (`--p`); motion only sweeps transform/clip-path from 0 and counts the
+ * readout (`level-meter.ts`).
+ */
+import { pad3 } from '../../i18n';
+
+interface Props {
+  /** Proficiency, 0–100. */
+  level: number;
+  /** Accessible name of the meter (the skill's full name). */
+  label?: string;
+  /** Purely visual copy (legend): no meter role, hidden from assistive tech. */
+  decorative?: boolean;
+  class?: string;
+}
+
+const { level, label, decorative = false, class: className } = Astro.props;
+const a11y = decorative
+  ? { 'aria-hidden': 'true' as const }
+  : { role: 'meter' as const, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': level, 'aria-label': label };
+---
+
+<span class:list={['meter', className]} style={`--p: ${level / 100}`} data-meter={level} {...a11y}>
+  <span class="meter__scale" aria-hidden="true">
+    <span class="meter__ticks"></span>
+    <span class="meter__ticks meter__ticks--lit" data-meter-lit></span>
+    <span class="meter__fill" data-meter-fill></span>
+    <span class="meter__track" data-meter-track><span class="meter__needle"></span></span>
+  </span>
+  <span class="meter__readout" aria-hidden="true" data-meter-readout>{pad3(level)}</span>
+</span>
+
+<style>
+  /* `overflow-x: clip`: the needle track is a full-width box shifted by up to 100%; its empty
+     overflow must not widen a scroll container (the swipe track) or the page. */
+  .meter {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .meter__scale {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 12px;
+    background: linear-gradient(var(--line), var(--line)) 0 100% / 100% 1px no-repeat;
+  }
+
+  .meter__ticks {
+    --tick: color-mix(in srgb, var(--ink) 24%, transparent);
+    position: absolute;
+    inset: 0 0 1px;
+    background:
+      linear-gradient(var(--tick), var(--tick)) 100% 100% / 1px 8px no-repeat,
+      linear-gradient(to right, var(--tick) 1px, transparent 1px) 0 100% / 25% 8px repeat-x,
+      linear-gradient(to right, var(--tick) 1px, transparent 1px) 0 100% / 5% 4px repeat-x;
+  }
+
+  .meter__ticks--lit {
+    --tick: color-mix(in srgb, var(--ink) 86%, transparent);
+    clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0);
+  }
+
+  .meter__fill {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--app);
+    transform-origin: 0 50%;
+    transform: scaleX(var(--p));
+  }
+
+  .meter__track {
+    position: absolute;
+    inset: 0;
+    transform: translateX(calc(var(--p) * 100%));
+  }
+
+  .meter__needle {
+    position: absolute;
+    left: -1px;
+    bottom: 0;
+    width: 2px;
+    height: 16px;
+    background: var(--app);
+    box-shadow: 0 0 6px var(--app);
+  }
+
+  /* Black on every vivid fill passes AA. The "%" is drawn by CSS so counted text never drops it. */
+  .meter__readout {
+    flex-shrink: 0;
+    min-width: 46px;
+    padding: 4px 6px;
+    background: var(--app);
+    color: #000;
+    font: 700 12px/1 var(--font-mono);
+    letter-spacing: 0.05em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .meter__readout::after {
+    content: '%';
+  }
+</style>
