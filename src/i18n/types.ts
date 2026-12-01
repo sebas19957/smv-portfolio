@@ -343,7 +343,6 @@ export interface ProjectsCopy {
   readonly heading: RichText;
   readonly intro: string;
   readonly confidentiality: string;
-  readonly filters: Readonly<Record<'all' | ProjectCategory, string>>;
   readonly categoryLabels: Readonly<Record<ProjectCategory, string>>;
   /** Compact category for the card header. */
   readonly categoryShort: Readonly<Record<ProjectCategory, string>>;
@@ -352,6 +351,22 @@ export interface ProjectsCopy {
   readonly codeLabel: string;
   readonly technologiesLabel: string;
   readonly detail: ProjectDetailCopy;
+  readonly exploded: ProjectsExplodedCopy;
+}
+
+export interface ProjectsExplodedCopy {
+  readonly hud: { readonly view: string; readonly angle: string; readonly hint: string };
+  readonly footer: { readonly hint: string; readonly next: string; readonly nextLabel: string; readonly end: string };
+  /** Label under the odometer's "/ <product count>". */
+  readonly counter: string;
+  /** Product meta count. */
+  readonly parts: { readonly one: string; readonly many: string };
+  /** Tablist aria-label. */
+  readonly partsLabel: string;
+  /** Rail nav aria-label. */
+  readonly railLabel: string;
+  readonly plates: { readonly stack: string; readonly spec: string; readonly base: string; readonly logos: string; readonly screens: string };
+  readonly spec: { readonly kind: string; readonly part: string; readonly category: string; readonly links: string };
 }
 
 export interface ProjectDetailCopy {

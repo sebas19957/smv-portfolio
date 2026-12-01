@@ -1,105 +1,237 @@
 ---
-import { PROJECTS, pad2, sectionIndex, type PortfolioContent, type ProjectEntry } from '../../i18n';
-import FilterBar from '../../features/collection-filter/FilterBar.astro';
+/**
+ * Projects: the exploded view, one product (its parts grouped) per step. The heading block stays in
+ * flow above the pin track, as in Resume: `#projects` lands on the heading and the pin starts one
+ * heading-height lower. Three layouts share this markup, all content in reading order in every one
+ * of them (heading block, rail, products: name, tabs, panels):
+ * - swipe (under 64rem): a sticky rail of numbers, then one scroll-snap card per product. CSS
+ *   only; with JS the card shows one part at a time behind its tabs;
+ * - static (64rem and up, not pinned; reduced motion, short viewports, no JS): a jump bar, then
+ *   one row per product with every part side by side;
+ * - pinned (`data-pinned`, set by the pinned-section controller): the stage sticks with the HUD,
+ *   the floor, the odometer, the rail and the footer around one product's info and plates.
+ * Each project's detail sheet is a prerendered fragment (src/pages/project-sheets), loaded on demand.
+ */
+import { fillTemplate, pad2, PROJECTS, sectionIndex, type PortfolioContent } from '../../i18n';
 import RichText from '../../shared/ui/RichText.astro';
-import { SECTION_ACCENTS } from '../section-accents';
 import Section from '../../shared/ui/Section.astro';
-import ProjectCard from './ProjectCard.astro';
-import { projectMedia } from './project-media';
+import { SECTION_ACCENTS } from '../section-accents';
+import { angleReadout, REST } from './exploded-geometry';
+import ExplodedFloor from './ExplodedFloor.astro';
+import ProductCard from './ProductCard.astro';
+import { buildProjectsView } from './projects-view';
+import ProjectsFooter from './ProjectsFooter.astro';
+import ProjectsHud from './ProjectsHud.astro';
+import ProjectsOdometer from './ProjectsOdometer.astro';
+import ProjectsRail from './ProjectsRail.astro';
 
 interface Props {
   content: PortfolioContent;
 }
 
 const { content } = Astro.props;
-const { copy, locale } = content;
-const { projects, ui } = copy;
+const { projects, ui } = content.copy;
+const { exploded } = projects;
 
-const entries: readonly ProjectEntry[] = PROJECTS;
-// Each card's detail sheet is a prerendered fragment (src/pages/project-sheets), loaded on demand.
-const items = entries.map((entry, i) => {
-  const text = entry.copy[locale];
-  const media = projectMedia(entry.slug, entry.cover);
-  const title = `${text.title.base}${text.title.accent}`.replaceAll('\u00ad', '');
-  const coverCaption = media.cover && entry.captions?.[media.cover.key]?.[locale];
-  const coverAlt = coverCaption ? `${title} — ${coverCaption}` : title;
-  return { entry, text, coverAlt, index: pad2(i + 1), media };
-});
-const filterOptions = [
-  { value: 'all', label: projects.filters.all },
-  { value: 'work', label: projects.filters.work },
-  { value: 'personal', label: projects.filters.personal },
-];
+const view = buildProjectsView(PROJECTS, content);
+const cardCopy = {
+  partsLabel: exploded.partsLabel,
+  technologies: projects.technologiesLabel,
+  details: projects.detail.open,
+  imageSoon: projects.detail.imageSoon,
+  newTab: ui.opensInNewTab,
+};
 ---
 
 <Section
   id="projects"
   index={sectionIndex('projects')}
   label={ui.nav.projects}
-  aside={`${pad2(items.length)} · ${projects.filters.work} · ${projects.filters.personal}`}
+  aside={`${pad2(view.length)} · ${projects.categoryShort.work} · ${projects.categoryShort.personal}`}
 >
-  <div class="section-pad">
+  <div class="section-pad xv-intro">
     <h2 class="heading-xl" data-reveal><RichText text={projects.heading} accent={SECTION_ACCENTS.projects} /></h2>
-    <p class="lead projects__lead" data-reveal>{projects.intro}</p>
-    <p class="body-copy projects__note" data-reveal>{projects.confidentiality}</p>
-    <div data-reveal>
-      <FilterBar scope="projects" label={projects.title} options={filterOptions} class="projects__filter" />
-    </div>
+    <p class="lead xv-intro__lead" data-reveal>{projects.intro}</p>
+    <p class="body-copy xv-intro__note" data-reveal>{projects.confidentiality}</p>
   </div>
-  <div class="hairline-grid projects-grid" data-reveal-group data-filter-scope="projects">
-    {
-      items.map(({ entry, text, index, media, coverAlt }) => (
-        <ProjectCard
-          index={index}
-          entry={entry}
-          text={text}
-          media={media}
-          coverAlt={coverAlt}
-          labels={{
-            category: projects.categoryShort[entry.category],
-            part: projects.detail.parts[entry.part],
-            demo: projects.demoLabel,
-            site: projects.siteLabel,
-            code: projects.codeLabel,
-            technologies: projects.technologiesLabel,
-            team: entry.team && projects.detail.team[entry.team],
-            details: projects.detail.open,
-            imageSoon: projects.detail.imageSoon,
-            newTab: ui.opensInNewTab,
-          }}
-        />
-      ))
-    }
+
+  <div
+    class="xv"
+    data-xv
+    data-pin-track
+    data-xv-angle={exploded.hud.angle}
+    data-xv-next-label={exploded.footer.nextLabel}
+    data-xv-end={exploded.footer.end}
+  >
+    <div class="xv__stage" data-pin-stage>
+      <ProjectsHud
+        index={sectionIndex('projects')}
+        name={ui.nav.projects}
+        view={exploded.hud.view}
+        angle={fillTemplate(exploded.hud.angle, angleReadout(REST))}
+        hint={exploded.hud.hint}
+      />
+      <div class="xv__body">
+        <ExplodedFloor />
+        <ProjectsOdometer total={view.length} label={exploded.counter} />
+        <ProjectsRail products={view} label={exploded.railLabel} />
+        <ol class="xv-products" aria-label={projects.title} data-swipe-track>
+          {view.map((product) => <ProductCard product={product} total={view.length} copy={cardCopy} />)}
+        </ol>
+      </div>
+      <ProjectsFooter products={view} copy={exploded.footer} />
+    </div>
   </div>
 </Section>
 
 <style>
-  .projects__lead {
+  /* `--xv-odo`, the odometer's digit size: 72px at 900px tall (the brief's 8svh there), 48px at
+     700px. The pinned info column reserves its height (preflight F10). */
+  .xv {
+    --xv-info-w: clamp(360px, 31vw, 430px);
+    --xv-odo: clamp(48px, 12svh - 36px, 84px);
+    --xv-tick: clamp(24px, 3.6svh, 30px);
+    scroll-margin-top: var(--stuck-top);
+  }
+
+  .xv-intro__lead {
     margin-top: 20px;
   }
 
-  .projects__note {
+  .xv-intro__note {
     max-width: 36rem;
     margin-top: 16px;
   }
 
-  .section-pad :global(.projects__filter) {
-    margin-top: 24px;
+  /* The accent square of the meta row, the tabs and the footer. */
+  .xv :global(.xv-sq) {
+    display: inline-block;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    background: var(--app, var(--accent));
   }
 
-  .projects-grid {
-    border-top: 1px solid var(--line);
+  /* A containing block, so the scroller also clips the absolutely positioned bits inside a card
+     (the `.sr-only` texts): they would otherwise widen the page. */
+  .xv-products > :global(.xv-product) {
+    position: relative;
+    scroll-margin-top: var(--stuck-top);
   }
 
-  @media (min-width: 40rem) {
-    .projects-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The stage chrome and the plates exist for the pin only. */
+  .xv:not([data-pinned]) :global(:is([data-xv-hud], [data-xv-floor], [data-xv-odo], [data-xv-foot], [data-xv-scene], [data-xv-ind])) {
+    display: none;
+  }
+
+  /* ---------- Swipe: phones and tablets, CSS scroll-snap only ---------- */
+  @media (max-width: 63.999rem) {
+    .xv-intro.section-pad {
+      padding-bottom: 32px;
+    }
+
+    .xv-products {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: 24px;
+      scrollbar-width: none;
+      padding: 24px 24px 56px;
+    }
+
+    .xv-products::-webkit-scrollbar {
+      display: none;
+    }
+
+    .xv-products > :global(.xv-product) {
+      flex: 0 0 min(88%, 26rem);
+      scroll-snap-align: start;
+      padding: 20px;
+      border: 1px solid var(--line);
+      background: var(--bg-raised);
     }
   }
 
-  @media (min-width: 80rem) {
-    .projects-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* ---------- Static: wide screens without the pin, one row per product ---------- */
+  @media (min-width: 64rem) {
+    .xv:not([data-pinned]) .xv-products > :global(.xv-product) {
+      padding: 40px 24px;
+      border-top: 1px solid var(--line);
     }
+  }
+
+  /* ---------- Pinned: the stage sticks (pinned.css); one product shown at a time ---------- */
+  /*
+   * Vertical rhythm of the info column, fluid with the viewport height (preflight F10): the regular
+   * values from 900px tall up, about the compact ones at 760px, tighter down to 700px, so the
+   * busiest product fits at every pinned size. Each is `clamp(at 700, slope, at 900)`.
+   */
+  .xv[data-pinned] {
+    --xv-pad-top: clamp(16px, 6svh - 26px, 28px);
+    /* The gutter before the plates: 36px, down to 24px while the column is at its 360px floor, so
+       the text keeps at least 312px. */
+    --xv-pad-end: clamp(24px, var(--xv-info-w) - 336px, 36px);
+    --xv-name-gap: clamp(8px, 3svh - 13px, 14px);
+    --xv-tabs-gap: clamp(12px, 7svh - 37px, 26px);
+    --xv-tab-h: clamp(30px, 4svh + 2px, 38px);
+    /* Tab side padding: 7px while the column is at its 360px floor, 11px from about 1280px wide, so
+       three tabs keep one row. */
+    --xv-tab-pad: clamp(7px, (var(--xv-info-w) - 330px) / 6, 11px);
+    --xv-panels-gap: clamp(10px, 6svh - 32px, 22px);
+    --xv-chips-gap: clamp(8px, 4svh - 20px, 16px);
+    --xv-actions-gap: clamp(10px, 7svh - 39px, 24px);
+    --xv-details-h: clamp(36px, 5svh + 1px, 46px);
+  }
+
+  /* Beats pinned.css's zero-specificity `flow-root`. */
+  :global([data-pinned]) .xv__stage {
+    display: flex;
+    flex-direction: column;
+    padding-right: var(--pin-safe-right);
+  }
+
+  :global([data-pinned]) .xv__body {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: var(--xv-info-w) minmax(0, 1fr) 56px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  :global([data-pinned]) .xv-products {
+    position: relative;
+    grid-column: 1 / 3;
+    grid-row: 1;
+    min-height: 0;
+  }
+
+  /* Inactive products stay in the accessibility tree: hidden with opacity only. */
+  :global([data-pinned]) .xv-products > :global(.xv-product) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: var(--xv-info-w) minmax(0, 1fr);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global([data-pinned]) .xv-products > :global(.xv-product[data-xv-shown]) {
+    opacity: 1;
+  }
+
+  :global([data-pinned]) .xv-products > :global(.xv-product[data-xv-active]) {
+    pointer-events: auto;
+  }
+
+  :global([data-pinned]) .xv-products > :global(.xv-product:not([data-xv-shown])) :global([data-xv-scene]) {
+    visibility: hidden;
+  }
+
+  :global([data-pin-active]) .xv-products > :global(.xv-product[data-xv-shown]) :global(:is([data-xv-axo], [data-xv-plate], [data-xv-callout])),
+  :global([data-pin-active]) :global([data-xv-grid]) {
+    will-change: transform;
   }
 </style>

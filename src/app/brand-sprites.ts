@@ -2,7 +2,9 @@ import { MARQUEE_ROWS } from '../features/marquee/marquee-rows';
 import { PROJECTS, TECH, type ProjectEntry, type TechChip } from '../i18n';
 import { profile } from '../i18n/content/profile';
 import { SITE_STACK } from '../sections/footer/colophon';
+import { platesOf } from '../sections/projects/plates';
 import { cardChips, stackGroups, stackLogos } from '../sections/projects/project-stack';
+import { groupByProduct } from '../sections/projects/projects-model';
 import { resolveBrandIcon, type BrandIconRef } from '../shared/ui/brand-icons';
 
 /**
@@ -22,12 +24,23 @@ export function pageBrandIcons(): BrandIconRef[] {
     ...MARQUEE_ROWS.flat().map((tech) => TECH[tech].icon),
     ...chipIcons(profile.experience.flatMap((fact): readonly TechChip[] => fact.tech)),
     ...chipIcons(SITE_STACK),
-    ...PROJECTS.flatMap((entry) => [
-      ...chipIcons(cardChips(entry)),
-      // Backend cards show their stack as a logo cover (see ProjectCard).
-      ...(entry.kind === 'backend' ? stackLogos(entry).map((tech) => TECH[tech].icon) : []),
-    ]),
+    ...PROJECTS.flatMap((entry) => chipIcons(cardChips(entry))),
+    ...stackPlateEntries().flatMap((entry) => stackLogos(entry).map((tech) => TECH[tech].icon)),
   ];
+}
+
+/**
+ * Entries whose stack the Projects section draws as a logo grid: every part that gets a stack plate
+ * (backend parts, and the lead part of a single-part product through its extra plate). Backend
+ * parts also show that grid as their flat media. A cover only decides between a cover and a
+ * placeholder plate, never a stack plate, so it is not looked up here.
+ */
+function stackPlateEntries(): ProjectEntry[] {
+  return groupByProduct(PROJECTS).flatMap((group) =>
+    platesOf(group.map((entry) => ({ kind: entry.kind, hasCover: true })))
+      .filter((plate) => plate.kind === 'stack')
+      .map((plate) => group[plate.part]),
+  );
 }
 
 /** Logos one project's sheet renders (its stack, as chips or as the backend showcase). */

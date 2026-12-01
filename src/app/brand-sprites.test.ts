@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PROJECTS, TECH, getContent } from '../i18n';
+import { LOCALES, PROJECTS, TECH, getContent } from '../i18n';
 import { SITE_STACK } from '../sections/footer/colophon';
 import { cardChips, stackGroups, stackLogos } from '../sections/projects/project-stack';
+import { buildProjectsView } from '../sections/projects/projects-view';
 import { resolveBrandIcon, type BrandIconRef } from '../shared/ui/brand-icons';
 import { pageBrandIcons, sheetBrandIcons, sheetOnlyBrandIcons } from './brand-sprites';
 
@@ -23,10 +24,21 @@ describe('pageBrandIcons', () => {
     }
   });
 
-  it('covers every project card: its chips, and the stack cover of backend cards', () => {
+  it('covers every project part: its chips, and the stack cover of backend parts', () => {
     for (const entry of PROJECTS) {
       const techs = [...cardChips(entry).flatMap((chip) => chip.tech ?? []), ...(entry.kind === 'backend' ? stackLogos(entry) : [])];
       for (const tech of techs) expect(page, `${entry.slug}: ${tech}`).toContain(idOf(TECH[tech].icon));
+    }
+  });
+
+  // Preflight F2: single-part products get an extra stack plate, so their logos are drawn too.
+  it('covers the logos of every stack plate of the exploded view', () => {
+    for (const locale of LOCALES) {
+      for (const product of buildProjectsView(PROJECTS, getContent(locale))) {
+        for (const plate of product.plates.filter((p) => p.kind === 'stack')) {
+          for (const tech of product.parts[plate.part].logos) expect(page, `${product.key} plate ${plate.label}: ${tech}`).toContain(idOf(TECH[tech].icon));
+        }
+      }
     }
   });
 });

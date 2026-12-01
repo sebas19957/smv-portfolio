@@ -1,0 +1,254 @@
+---
+/**
+ * The product rail (JS only): one button per product, named "01 WorkTraceSearch Web". Swipe: a
+ * sticky row of numbers over the cards. Static: a jump bar above the list. Pinned: a vertical
+ * scale beside the stage. The buttons ship disabled; the motion enables them and marks the current
+ * and the passed products.
+ */
+import { pad2 } from '../../i18n';
+import type { ProductView } from './projects-view';
+
+interface Props {
+  products: readonly ProductView[];
+  label: string;
+}
+
+const { products, label } = Astro.props;
+---
+
+<nav class="xv-rail" data-xv-rail aria-label={label}>
+  <div class="xv-rail__track">
+    <i class="xv-rail__fill" data-xv-rail-fill aria-hidden="true"></i>
+    <ol class="xv-rail__list">
+      {
+        products.map((product, i) => (
+          <li>
+            <button type="button" class="xv-rail__tick" data-xv-tick={i} disabled>
+              <span class="xv-rail__num">{pad2(i + 1)}</span>{' '}
+              <span class="xv-rail__name">{product.nameText}</span>
+            </button>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</nav>
+
+<style>
+  .xv-rail__fill {
+    display: none;
+  }
+
+  .xv-rail__tick:disabled {
+    cursor: default;
+  }
+
+  /* No JS (or a bundle that never ran): the buttons would stay disabled, so there is no rail. */
+  :global(:is(html:not(.js-motion), html.motion-failsafe) .xv:not([data-pinned])) .xv-rail {
+    display: none;
+  }
+
+  /* ---------- Swipe: a sticky row of numbers; the names are for screen readers ---------- */
+  @media (max-width: 63.999rem) {
+    .xv-rail {
+      position: sticky;
+      top: var(--stuck-top);
+      z-index: 2;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+    }
+
+    .xv-rail__list {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+    }
+
+    .xv-rail__tick {
+      position: relative;
+      display: flex;
+      width: 100%;
+      min-width: 24px;
+      height: 36px;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--faint);
+    }
+
+    .xv-rail__tick[aria-current] {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .xv-rail__tick[aria-current]::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: 4px;
+      width: 16px;
+      height: 2px;
+      background: var(--accent);
+      transform: translateX(-50%);
+    }
+
+    .xv-rail__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  }
+
+  /* ---------- Static: a wrapped jump bar above the list ---------- */
+  @media (min-width: 64rem) {
+    :global(.xv:not([data-pinned])) .xv-rail {
+      padding: 20px 24px 24px;
+    }
+
+    :global(.xv:not([data-pinned])) .xv-rail__list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 18px;
+    }
+
+    :global(.xv:not([data-pinned])) .xv-rail__tick {
+      display: inline-flex;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      transition: color 150ms var(--ease-standard);
+    }
+
+    :global(.xv:not([data-pinned])) .xv-rail__tick:enabled:hover {
+      color: var(--ink);
+    }
+
+    :global(.xv:not([data-pinned])) .xv-rail__num {
+      color: var(--faint);
+    }
+  }
+
+  /* ---------- Pinned: a vertical scale in the body's third column ---------- */
+  :global([data-pinned]) .xv-rail {
+    position: relative;
+    z-index: 5;
+    grid-column: 3;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :global([data-pinned]) .xv-rail__track {
+    position: relative;
+    border-right: 1px solid var(--line);
+  }
+
+  :global([data-pinned]) .xv-rail__fill {
+    position: absolute;
+    top: 0;
+    right: -1px;
+    bottom: 0;
+    display: block;
+    width: 1px;
+    background: var(--ink);
+    transform: scaleY(0);
+    transform-origin: 50% 0;
+  }
+
+  :global([data-pinned]) .xv-rail__tick {
+    position: relative;
+    display: flex;
+    width: 40px;
+    height: var(--xv-tick);
+    align-items: center;
+    justify-content: flex-end;
+    color: var(--faint);
+  }
+
+  /* The mark crosses the track line. */
+  :global([data-pinned]) .xv-rail__tick::after {
+    content: '';
+    position: absolute;
+    right: -6px;
+    top: 50%;
+    width: 12px;
+    height: 1px;
+    background: var(--line-strong);
+    transform-origin: 100% 50%;
+    transition:
+      transform 500ms var(--ease-out),
+      background-color 300ms var(--ease-standard);
+  }
+
+  :global([data-pinned]) .xv-rail__num {
+    margin-right: 16px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    transition:
+      color 300ms var(--ease-standard),
+      transform 500ms var(--ease-out);
+  }
+
+  :global([data-pinned]) .xv-rail__tick[data-xv-done]::after {
+    background: var(--ink);
+  }
+
+  :global([data-pinned]) .xv-rail__tick[aria-current] {
+    color: var(--ink);
+  }
+
+  :global([data-pinned]) .xv-rail__tick[aria-current]::after {
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(2.2);
+  }
+
+  :global([data-pinned]) .xv-rail__tick[aria-current] .xv-rail__num {
+    font-weight: 600;
+    transform: translateX(-10px);
+  }
+
+  /* The name label: hidden with opacity only, so the button keeps its name. */
+  :global([data-pinned]) .xv-rail__name {
+    position: absolute;
+    right: 46px;
+    top: 50%;
+    padding: 3px 7px;
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(6px, -50%);
+    transition:
+      opacity 250ms var(--ease-standard),
+      transform 400ms var(--ease-out);
+  }
+
+  :global([data-pinned]) .xv-rail__tick:is(:hover, :focus-visible) {
+    color: var(--ink);
+  }
+
+  :global([data-pinned]) .xv-rail__tick:is(:hover, :focus-visible) .xv-rail__name {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+</style>

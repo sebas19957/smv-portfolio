@@ -247,13 +247,22 @@ export const es = {
       'Una colección de proyectos en los que he trabajado, tanto a nivel profesional como personal.',
     confidentiality:
       'Por razones de confidencialidad y en cumplimiento de acuerdos de privacidad establecidos con las empresas en las que trabajé, no puedo revelar detalles sobre algunos proyectos clave en los que participé, a pesar de que fueron fundamentales para mi desarrollo profesional.',
-    filters: { all: 'Todos los Proyectos', work: 'Proyectos Laborales', personal: 'Proyectos Personales' },
     categoryLabels: { work: 'Proyectos Laborales', personal: 'Proyectos Personales' },
     categoryShort: { work: 'Laboral', personal: 'Personal' },
     demoLabel: 'Demo',
     siteLabel: 'Sitio web',
     codeLabel: 'Código',
     technologiesLabel: 'Tecnologías',
+    exploded: {
+      hud: { view: 'Vista explosionada', angle: 'AXO {ax}° / {az}°', hint: 'Desplázate ↓ siguiente producto' },
+      footer: { hint: 'Pestañas o capas cambian la parte', next: 'Siguiente', nextLabel: 'Siguiente: {name}', end: 'Fin de la sección' },
+      counter: 'Productos',
+      parts: { one: '{count} parte', many: '{count} partes' },
+      partsLabel: 'Partes de {name}',
+      railLabel: 'Productos',
+      plates: { stack: 'Stack', spec: 'Ficha', base: 'Base', logos: '{count} logos', screens: '{count} pantallas' },
+      spec: { kind: 'Tipo', part: 'Parte', category: 'Categoría', links: 'Enlaces' },
+    },
     detail: {
       open: 'Ver detalle',
       close: 'Cerrar',

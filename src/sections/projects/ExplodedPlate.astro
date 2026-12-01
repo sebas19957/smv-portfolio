@@ -1,0 +1,438 @@
+---
+/**
+ * One plate of the exploded stack: a face (strip, content, corner ticks) and two edges, placed in
+ * 3D by the product stage. Its images carry `data-xv-src`/`data-xv-srcset` and no `src`: the
+ * motion loads them per step. Decorative: the scene is `aria-hidden`.
+ */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import { pad2 } from '../../i18n';
+import MediaPlaceholder from '../../shared/ui/MediaPlaceholder.astro';
+import { FIT } from './exploded-geometry';
+import type { PartView, PlateView, ProductView } from './projects-view';
+import ProjectStackCover from './ProjectStackCover.astro';
+
+interface Props {
+  plate: PlateView;
+  /** Index of the plate inside the product, top plate first. */
+  index: number;
+  /** The part the plate belongs to (part 0 for the extra plates). */
+  part: PartView;
+  product: ProductView;
+  imageSoon: string;
+}
+
+const { plate, index, part, product, imageSoon } = Astro.props;
+
+interface PlateImage {
+  readonly src: string;
+  readonly srcset: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Cover renditions. The plate is at most `FIT.max` px wide (`plateSize`, set as `--xv-pw`), so the
+ * candidate widths cover it at about 1×, 1.5× and 2×, and `sizes` caps the slot at that width.
+ */
+const COVER = { widths: [480, 720, 960], sizes: `min(${FIT.max}px, 34vw)` } as const;
+/** Phone screen renditions: a screen shows about 150px wide on the plate, so 1× to 2×. */
+const PHONE = { widths: [160, 240, 320], sizes: '150px' } as const;
+/** WebP quality of every plate rendition. */
+const QUALITY = 78;
+
+/** WebP renditions at the candidate widths the source can afford; `src` is the widest of them. */
+async function plateImage(image: ImageMetadata, candidates: readonly number[]): Promise<PlateImage> {
+  const fitting = candidates.filter((w) => w <= image.width);
+  const widths = fitting.length ? fitting : [image.width];
+  const result = await getImage({ src: image, width: widths[widths.length - 1], widths, format: 'webp', quality: QUALITY });
+  return {
+    src: result.src,
+    srcset: result.srcSet.attribute,
+    width: Number(result.attributes.width ?? result.options.width),
+    height: Number(result.attributes.height ?? result.options.height),
+  };
+}
+
+const cover = plate.kind === 'cover' && part.media.cover ? await plateImage(part.media.cover.image, COVER.widths) : null;
+const phones =
+  plate.kind === 'phones'
+    ? await Promise.all(
+        part.screens.map(async (shot) => ({
+          ...(await plateImage(shot.image, PHONE.widths)),
+          ratio: `${shot.image.width} / ${shot.image.height}`,
+        })),
+      )
+    : [];
+const CORNERS = ['tl', 'tr', 'br', 'bl'] as const;
+---
+
+<div class:list={['xv-plate', `accent-${plate.accent}`]} data-xv-plate={index} data-xv-part={plate.part}>
+  <div class:list={['xv-plate__face', `xv-plate__face--${plate.kind}`]} data-xv-face>
+    <div class="xv-plate__strip" data-xv-strip>
+      <span><b>PL.{pad2(index + 1)}</b> · {plate.label}</span>
+      <span>{plate.dims}</span>
+    </div>
+    {
+      cover && (
+        <div class="xv-plate__content xv-plate__content--image">
+          <img
+            data-xv-src={cover.src}
+            data-xv-srcset={cover.srcset}
+            sizes={COVER.sizes}
+            width={cover.width}
+            height={cover.height}
+            alt=""
+            decoding="async"
+          />
+        </div>
+      )
+    }
+    {
+      plate.kind === 'phones' && (
+        <div class="xv-plate__content xv-plate__content--surface">
+          <div class="xv-plate__phones">
+            {phones.map((phone) => (
+              <span class="xv-plate__phone" style={`aspect-ratio: ${phone.ratio};`}>
+                <img
+                  data-xv-src={phone.src}
+                  data-xv-srcset={phone.srcset}
+                  sizes={PHONE.sizes}
+                  width={phone.width}
+                  height={phone.height}
+                  alt=""
+                  decoding="async"
+                />
+              </span>
+            ))}
+          </div>
+          <span class="xv-plate__note">{plate.dims}</span>
+        </div>
+      )
+    }
+    {
+      plate.kind === 'stack' && (
+        <div class="xv-plate__content">
+          <ProjectStackCover techs={part.logos} />
+        </div>
+      )
+    }
+    {
+      plate.kind === 'placeholder' && (
+        <div class="xv-plate__content">
+          <MediaPlaceholder label={imageSoon} />
+        </div>
+      )
+    }
+    {
+      plate.kind === 'spec' && (
+        <div class="xv-plate__spec">
+          <p class="xv-plate__spec-name">{product.name.base}<span>{product.name.accent}</span></p>
+          <dl class="xv-plate__rows">
+            {plate.rows.map((row) => (
+              <div>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )
+    }
+    {plate.kind === 'base' && <span class="xv-plate__code">{plate.sub}</span>}
+    {CORNERS.map((corner) => <i class:list={['xv-plate__corner', `xv-plate__corner--${corner}`]} data-xv-corner={corner} />)}
+  </div>
+  <i class="xv-plate__edge xv-plate__edge--front" data-xv-edge="front"></i>
+  <i class="xv-plate__edge xv-plate__edge--left" data-xv-edge="left"></i>
+</div>
+
+<style>
+  .xv-plate {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--xv-pw);
+    height: var(--xv-ph);
+    transform-style: preserve-3d;
+  }
+
+  .xv-plate__face {
+    position: absolute;
+    inset: 0;
+    background: var(--bg-raised);
+    outline: 1px solid var(--line-strong);
+    outline-offset: -1px;
+  }
+
+  .xv-plate[data-xv-selected] .xv-plate__face {
+    outline: 2px solid var(--app);
+    outline-offset: -2px;
+  }
+
+  /* Edges, 8px thick: hairline-outlined, two shades of paper (theme-aware), the accent when selected. */
+  .xv-plate__edge {
+    position: absolute;
+    display: block;
+    outline: 1px solid var(--line-strong);
+    outline-offset: -1px;
+    pointer-events: none;
+  }
+
+  .xv-plate__edge--front {
+    left: 0;
+    top: 100%;
+    width: 100%;
+    height: 8px;
+    transform-origin: 50% 0;
+    transform: rotateX(-90deg);
+    background: color-mix(in srgb, var(--ink) 9%, var(--bg));
+  }
+
+  .xv-plate__edge--left {
+    left: 0;
+    top: 0;
+    width: 8px;
+    height: 100%;
+    transform-origin: 0 50%;
+    transform: rotateY(90deg);
+    background: color-mix(in srgb, var(--ink) 19%, var(--bg));
+  }
+
+  .xv-plate[data-xv-selected] .xv-plate__edge--front {
+    background: var(--app);
+  }
+
+  .xv-plate[data-xv-selected] .xv-plate__edge--left {
+    background: var(--app-ink);
+  }
+
+  .xv-plate__strip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    z-index: 1;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg-raised);
+    font-family: var(--font-mono);
+    font-size: 8px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  .xv-plate__strip b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .xv-plate[data-xv-selected] .xv-plate__strip b {
+    color: var(--app-ink);
+  }
+
+  .xv-plate__content {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 18px;
+    bottom: 0;
+    overflow: hidden;
+  }
+
+  .xv-plate__content--image {
+    background: var(--bg-sunken);
+  }
+
+  .xv-plate__content--image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 0;
+  }
+
+  .xv-plate__content--surface {
+    background:
+      repeating-linear-gradient(to bottom, var(--scanline) 0 1px, transparent 1px 3px),
+      var(--bg-sunken);
+  }
+
+  .xv-plate__phones {
+    position: absolute;
+    top: 12px;
+    bottom: 26px;
+    left: 50%;
+    display: flex;
+    gap: 16px;
+    transform: translateX(-50%);
+  }
+
+  .xv-plate__phone {
+    height: 100%;
+    border: 1px solid var(--ink);
+    padding: 2px;
+    background: var(--ink);
+  }
+
+  .xv-plate__phone img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .xv-plate__note {
+    position: absolute;
+    left: 12px;
+    bottom: 8px;
+    font-family: var(--font-mono);
+    font-size: 8px;
+    line-height: 1.5;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  /* Spec plate: a 20px hairline grid under the product name and its facts. */
+  .xv-plate__face--spec {
+    background-image:
+      linear-gradient(to right, var(--line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+    background-size: 20px 20px;
+    background-position: -1px 17px;
+  }
+
+  .xv-plate__spec {
+    position: absolute;
+    inset: 32px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .xv-plate__spec-name {
+    font-family: var(--font-display);
+    font-weight: 620;
+    font-stretch: 118%;
+    font-size: calc(var(--xv-pw) * 0.1);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    color: var(--ink-strong);
+  }
+
+  .xv-plate__spec-name span {
+    color: var(--app-ink);
+  }
+
+  .xv-plate__rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--ink);
+    background: var(--bg-raised);
+  }
+
+  .xv-plate__rows div {
+    min-width: 0;
+    padding: 6px 8px 4px 0;
+  }
+
+  .xv-plate__rows dt {
+    font-family: var(--font-mono);
+    font-size: 7.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .xv-plate__rows dd {
+    margin-top: 2px;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+
+  .xv-plate__face--base {
+    background:
+      repeating-linear-gradient(45deg, var(--line) 0 1px, transparent 1px 9px),
+      var(--bg-sunken);
+  }
+
+  .xv-plate__code {
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    padding: 3px 6px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-raised);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    color: var(--ink);
+  }
+
+  /* Crosshair ticks on the face corners: two 1px ink lines crossing at 7px. */
+  .xv-plate__corner {
+    position: absolute;
+    z-index: 2;
+    width: 15px;
+    height: 15px;
+    margin: -7px 0 0 -7px;
+    pointer-events: none;
+  }
+
+  .xv-plate__corner::before,
+  .xv-plate__corner::after {
+    content: '';
+    position: absolute;
+    background: var(--ink);
+  }
+
+  .xv-plate__corner::before {
+    left: 7px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+  }
+
+  .xv-plate__corner::after {
+    top: 7px;
+    left: 0;
+    right: 0;
+    height: 1px;
+  }
+
+  .xv-plate__corner--tl {
+    left: 0;
+    top: 0;
+  }
+
+  .xv-plate__corner--tr {
+    left: 100%;
+    top: 0;
+  }
+
+  .xv-plate__corner--br {
+    left: 100%;
+    top: 100%;
+  }
+
+  .xv-plate__corner--bl {
+    left: 0;
+    top: 100%;
+  }
+
+  :global([data-xv-active]) .xv-plate {
+    cursor: pointer;
+  }
+</style>

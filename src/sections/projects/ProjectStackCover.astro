@@ -1,8 +1,8 @@
 ---
 /**
- * Card media of backend entries: the official logos of the stack as a hairline grid of tiles on
- * the scanline surface of `MediaPlaceholder` (no diagonals, no label). Purely decorative: the
- * chips below the media already list the stack. Fills its positioned parent.
+ * Stack media (backend parts, stack plates): the official logos of the stack as a hairline grid of
+ * tiles on the scanline surface of `MediaPlaceholder` (no diagonals, no label). Purely decorative:
+ * the chips of the part already list the stack. Fills its positioned parent.
  */
 import { TECH, type TechId } from '../../i18n';
 import BrandLogo from '../../shared/ui/BrandLogo.astro';
@@ -23,8 +23,8 @@ const columns = logos.length <= 4 ? logos.length : Math.ceil(logos.length / 2);
   <span class="stack-cover__mark stack-cover__mark--br"></span>
   <div class="stack-cover__grid" style={`--cols: ${columns};`}>
     {
-      logos.map((icon, i) => (
-        <span class="stack-cover__tile" style={`--i: ${i};`}>
+      logos.map((icon) => (
+        <span class="stack-cover__tile">
           <BrandLogo icon={icon} class="stack-cover__logo" />
         </span>
       ))
@@ -42,14 +42,11 @@ const columns = logos.length <= 4 ? logos.length : Math.ceil(logos.length / 2);
       var(--bg-sunken);
   }
 
-  /*
-   * The grid centres in the area above the card's 72px tile, which straddles the bottom edge by
-   * 36px (+4px when lifted on hover). Tiles scale with the cell: a 4 × 2 grid always fits.
-   */
+  /* The grid centres in the cover. Tiles scale with the cell: a 4 × 2 grid always fits. */
   .stack-cover__grid {
     --tile: min(20cqi, 31cqh, 104px);
     position: absolute;
-    inset: 14px 0 44px;
+    inset: 10px 0;
     display: flex;
     flex-wrap: wrap;
     align-content: center;
@@ -68,23 +65,10 @@ const columns = logos.length <= 4 ? logos.length : Math.ceil(logos.length / 2);
     justify-content: center;
     border: 1px solid var(--line);
     background: color-mix(in srgb, var(--bg-raised) 72%, transparent);
-    transition: border-color 300ms var(--ease-standard);
   }
 
   .stack-cover__tile :global(.stack-cover__logo) {
     font-size: calc(var(--tile) * 0.36);
-    transition: transform 400ms var(--ease-out);
-    transition-delay: calc(var(--i) * 30ms);
-  }
-
-  :global(.project:hover) .stack-cover__tile {
-    border-color: var(--line-strong);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.project:hover) .stack-cover__tile :global(.stack-cover__logo) {
-      transform: translateY(-3px) scale(1.06);
-    }
   }
 
   /* Corner crosshairs, as on the image placeholder. */

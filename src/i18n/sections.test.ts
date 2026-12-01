@@ -295,3 +295,21 @@ describe('resume facts', () => {
     expect(getContent('es').copy.resume.education.map((e) => e.short)).toEqual(['Ing. de Sistemas', 'NestJS', 'React · Next']);
   });
 });
+
+describe('projects exploded copy', () => {
+  const PLACEHOLDERS: Record<string, string[]> = {
+    '.hud.angle': ['{ax}', '{az}'], '.footer.nextLabel': ['{name}'], '.parts.one': ['{count}'], '.parts.many': ['{count}'],
+    '.partsLabel': ['{name}'], '.plates.logos': ['{count}'], '.plates.screens': ['{count}'],
+  };
+  it('fills every label in every locale with the same keys', () => {
+    const [first, ...rest] = LOCALES.map((locale) => leaves(getContent(locale).copy.projects.exploded));
+    for (const list of rest) expect(list.map(([path]) => path)).toEqual(first.map(([path]) => path));
+    for (const locale of LOCALES) for (const [path, text] of leaves(getContent(locale).copy.projects.exploded)) expect(text.trim(), `${locale}${path}`).not.toBe('');
+  });
+  it('keeps the agreed placeholders', () => {
+    for (const locale of LOCALES) {
+      const copy = Object.fromEntries(leaves(getContent(locale).copy.projects.exploded));
+      for (const [path, expected] of Object.entries(PLACEHOLDERS)) expect(holes(copy[path]), `${locale}${path}`).toEqual(expected);
+    }
+  });
+});

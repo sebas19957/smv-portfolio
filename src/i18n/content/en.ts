@@ -245,13 +245,22 @@ export const en = {
     intro: "A collection of projects I've worked on, both professionally and personally.",
     confidentiality:
       'For confidentiality reasons and in compliance with privacy agreements established with the companies in which I worked, I cannot reveal details about some key projects in which I participated, even though they were fundamental to my professional development.',
-    filters: { all: 'All Projects', work: 'Work Projects', personal: 'Personal Projects' },
     categoryLabels: { work: 'Work Projects', personal: 'Personal Projects' },
     categoryShort: { work: 'Work', personal: 'Personal' },
     demoLabel: 'Demo',
     siteLabel: 'Website',
     codeLabel: 'Code',
     technologiesLabel: 'Technologies',
+    exploded: {
+      hud: { view: 'Exploded view', angle: 'AXO {ax}° / {az}°', hint: 'Scroll ↓ next product' },
+      footer: { hint: 'Tabs or plates switch part', next: 'Next', nextLabel: 'Next: {name}', end: 'End of section' },
+      counter: 'Products',
+      parts: { one: '{count} part', many: '{count} parts' },
+      partsLabel: 'Parts of {name}',
+      railLabel: 'Products',
+      plates: { stack: 'Stack', spec: 'Spec', base: 'Base', logos: '{count} logos', screens: '{count} screens' },
+      spec: { kind: 'Kind', part: 'Part', category: 'Category', links: 'Links' },
+    },
     detail: {
       open: 'View details',
       close: 'Close',
