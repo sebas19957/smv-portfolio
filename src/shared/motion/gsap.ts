@@ -89,6 +89,10 @@ export const MQ = {
   pinned: '(prefers-reduced-motion: no-preference) and (min-width: 64rem) and (pointer: fine) and (min-height: 43.75rem)',
   /** Wide-screen scrubs that do not depend on the pointer. */
   wide: '(prefers-reduced-motion: no-preference) and (min-width: 64rem)',
+  /** Narrow screens, where the sections swipe: the layout pair of `wideLayout`. */
+  swipe: '(max-width: 63.999rem)',
+  /** Wide screens by layout only, with no motion gate. */
+  wideLayout: '(min-width: 64rem)',
 } as const;
 
 let refreshCall: gsap.core.Tween | null = null;

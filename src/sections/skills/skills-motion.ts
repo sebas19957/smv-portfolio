@@ -1,6 +1,7 @@
 import type Lenis from 'lenis';
 import { combine, noop, type Dispose } from '../../shared/lib/dispose';
 import gsap, { fontsReady, MQ, requestRefresh } from '../../shared/motion/gsap';
+import { jumpTo } from '../../shared/motion/jump-to';
 import { mountPinnedSection } from '../../shared/motion/pinned/pinned-section';
 import { skillsStepWeights } from './camera';
 import { bindCategoryBar } from './category-bar';
@@ -32,8 +33,7 @@ function bindStaticJumps(root: HTMLElement, lenis: Lenis | null): Dispose {
   const bar = bindCategoryBar(barEl, (index) => {
     const series = root.querySelector<HTMLElement>(`[data-swipe-track] > [data-series="${index}"]`);
     if (!series) return;
-    if (lenis) lenis.scrollTo(series);
-    else series.scrollIntoView({ block: 'start' });
+    jumpTo(series, lenis);
   });
   return bar.dispose;
 }
@@ -58,7 +58,7 @@ export function initSkillsMotion({ ready, lenis }: SkillsMotionOptions): Dispose
   if (!root) return noop;
   const mm = gsap.matchMedia();
 
-  mm.add({ swipe: '(max-width: 63.999rem)', wide: '(min-width: 64rem)', pinned: MQ.pinned, motion: MQ.motion }, (context) => {
+  mm.add({ swipe: MQ.swipe, wide: MQ.wideLayout, pinned: MQ.pinned, motion: MQ.motion }, (context) => {
     const { swipe = false, wide = false, pinned = false, motion = false } = context.conditions ?? {};
     if (swipe) return initSkillsSwipe(root, { motion, ready });
     if (wide && !pinned) return bindStaticJumps(root, lenis);

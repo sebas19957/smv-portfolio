@@ -1,6 +1,7 @@
 import type Lenis from 'lenis';
 import { combine, noop, type Dispose } from '../../shared/lib/dispose';
 import gsap, { fontsReady, MQ, requestRefresh } from '../../shared/motion/gsap';
+import { jumpTo } from '../../shared/motion/jump-to';
 import { mountPinnedSection } from '../../shared/motion/pinned/pinned-section';
 import { bindSpanJumps, readTimeline } from './resume-lanes';
 import { createResumeScene } from './resume-scene';
@@ -31,8 +32,7 @@ function bindStaticJumps(root: HTMLElement, lenis: Lenis | null): Dispose {
   return bindSpanJumps(root, (step) => {
     const panel = root.querySelector<HTMLElement>(`[data-swipe-track] > [data-resume-panel="${step}"]`);
     if (!panel) return;
-    if (lenis) lenis.scrollTo(panel);
-    else panel.scrollIntoView({ block: 'start' });
+    jumpTo(panel, lenis);
   });
 }
 
@@ -73,7 +73,7 @@ export function initResumeMotion({ ready, lenis }: ResumeMotionOptions): Dispose
   }
 
   const mm = gsap.matchMedia();
-  mm.add({ swipe: '(max-width: 63.999rem)', wide: '(min-width: 64rem)', pinned: MQ.pinned }, (context) => {
+  mm.add({ swipe: MQ.swipe, wide: MQ.wideLayout, pinned: MQ.pinned }, (context) => {
     const { swipe = false, wide = false, pinned = false } = context.conditions ?? {};
     if (swipe) return initResumeSwipe(root);
     if (wide && !pinned) return bindStaticJumps(root, lenis);
