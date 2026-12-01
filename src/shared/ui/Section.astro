@@ -59,8 +59,14 @@ const labelId = `${id}-label`;
     left: -6px;
   }
 
+  /*
+   * The 11px tick centres its stem on the frame's right border (the box overhangs it by 5px). Where
+   * the frame meets the viewport edge that overhang lies past the viewport and widened the page, so
+   * the box keeps its left edge and stops at the viewport: what shows is unchanged.
+   */
   .tick--right {
     top: -5px;
-    right: -5px;
+    left: calc(100% - 6px);
+    width: min(11px, calc(7px + max(0px, (100vw - var(--frame-max)) / 2)));
   }
 </style>
