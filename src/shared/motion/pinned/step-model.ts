@@ -41,15 +41,24 @@ export function createStepModel(weights: readonly number[]): StepModel {
 }
 
 /**
- * Whole-pixel document y that lands inside `step` of a pin spanning [start, end] (provided the
- * step spans at least 1px). Out-of-range steps clamp; a non-finite step falls back to step 0.
+ * How far past its step's start a jump must land, as a fraction of the pin: more than the rounding
+ * of the scrubbed progress (GSAP keeps times to 1e-7s, so the pin's 0.5s proxy tween reads its
+ * progress to 2e-7), so a landing on the step's first pixel never reads as the step before.
+ */
+const LANDING_MARGIN = 1e-6;
+
+/**
+ * Whole-pixel document y that lands inside `step` of a pin spanning [start, end], past its start by
+ * more than the scrubbed progress' rounding (provided the step spans at least 1px). Out-of-range
+ * steps clamp; a non-finite step falls back to step 0.
  */
 export function stepScrollY(model: StepModel, step: number, start: number, end: number): number {
   const k = Number.isFinite(step) ? Math.min(model.count - 1, Math.max(0, Math.trunc(step))) : 0;
   const span = end - start;
   let y = Math.ceil(start + model.starts[k]! * span);
-  // Float error can leave y a hair before the step's start: nudge it forward until it is inside.
-  while (y < end && model.locate((y - start) / span).step < k) y++;
+  // Float error, or a start right on a pixel, can leave y within the rounding of the step's start:
+  // nudge it forward until it is clearly inside.
+  while (y < end && model.locate((y - start) / span - LANDING_MARGIN).step < k) y++;
   return y;
 }
 

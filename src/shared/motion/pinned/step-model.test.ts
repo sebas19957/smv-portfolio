@@ -29,12 +29,12 @@ describe('createStepModel', () => {
 });
 
 describe('stepScrollY', () => {
-  it('maps a step start to a document y inside the pin', () => {
+  it('maps a step start to a document y inside the pin (one pixel in when the start is on a pixel)', () => {
     const m = createStepModel([1, 1, 1, 1]);
     expect(stepScrollY(m, 0, 1000, 3000)).toBe(1000);
-    expect(stepScrollY(m, 2, 1000, 3000)).toBe(2000);
+    expect(stepScrollY(m, 2, 1000, 3000)).toBe(2001);
     expect(stepScrollY(m, -1, 1000, 3000)).toBe(1000);
-    expect(stepScrollY(m, 99, 1000, 3000)).toBe(2500);
+    expect(stepScrollY(m, 99, 1000, 3000)).toBe(2501);
   });
   it('always lands inside the requested step, whatever the rounding', () => {
     const m = createStepModel([0.6, 1.1, 1.1, 0.9, 0.94, 0.9, 0.88, 0.92, 0.6]);
@@ -57,6 +57,15 @@ describe('stepScrollY', () => {
         expect(m.locate((y - start) / (end - start)).step, `step ${k} of [${start}, ${end}] -> y ${y}`).toBe(k);
       }
     }
+  });
+  it('lands far enough inside the step that the scrubbed progress still reads it', () => {
+    // The Projects pin at 1280x800: step 4 starts at 5.05/12.65 of it, on a whole pixel to the float.
+    const m = createStepModel([1.3, 1.15, 1.45, 1.15, 1, 1.15, 1.15, 1.15, 1, 1.15, 1]);
+    const [start, end] = [11527, 18611];
+    const y = stepScrollY(m, 4, start, end);
+    // GSAP keeps times to 1e-7s, so the pin's 0.5s proxy tween reads its progress rounded to 2e-7.
+    const scrubbed = Math.round(((y - start) / (end - start)) * 0.5 * 1e7) / 1e7 / 0.5;
+    expect(m.locate(scrubbed).step).toBe(4);
   });
   it.each([Number.NaN, Infinity, -Infinity])('falls back to step 0 for a %s step', (step) => {
     expect(stepScrollY(createStepModel([1, 1, 1, 1]), step, 1000, 3000)).toBe(1000);
