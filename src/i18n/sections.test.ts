@@ -231,10 +231,11 @@ describe('pad3', () => {
   });
 });
 
+const leaves = (value: unknown, path = ''): Array<[string, string]> =>
+  typeof value === 'string' ? [[path, value]] : Object.entries(value as object).flatMap(([k, v]) => leaves(v, `${path}.${k}`));
+const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+
 describe('skills plate copy', () => {
-  const leaves = (value: unknown, path = ''): Array<[string, string]> =>
-    typeof value === 'string' ? [[path, value]] : Object.entries(value as object).flatMap(([k, v]) => leaves(v, `${path}.${k}`));
-  const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
   const PLACEHOLDERS: Record<string, string[]> = {
     '.meta': ['{count}', '{series}'], '.legend': ['{mean}', '{series}'], '.series': ['{n}', '{total}'],
     '.spectrum.lines': ['{lines}', '{low}', '{peak}'], '.viewfinder.overview': ['{count}', '{series}'],
@@ -253,5 +254,44 @@ describe('skills plate copy', () => {
       const plate = Object.fromEntries(leaves(getContent(locale).copy.skills.plate));
       for (const [path, expected] of Object.entries(PLACEHOLDERS)) expect(holes(plate[path]), `${locale}${path}`).toEqual(expected);
     }
+  });
+});
+
+describe('resume timeline copy', () => {
+  const PLACEHOLDERS: Record<string, string[]> = {
+    '.lanes.work': ['{count}'], '.lanes.education': ['{count}'], '.jumpTo': ['{name}'], '.entries': ['{count}'],
+    '.duration.year': ['{n}'], '.duration.years': ['{n}'], '.duration.month': ['{n}'], '.duration.months': ['{n}'],
+  };
+  it('fills every label in every locale with the same keys', () => {
+    const [first, ...rest] = LOCALES.map((locale) => leaves(getContent(locale).copy.resume.timeline));
+    for (const list of rest) expect(list.map(([path]) => path)).toEqual(first.map(([path]) => path));
+    for (const locale of LOCALES) for (const [path, text] of leaves(getContent(locale).copy.resume.timeline)) expect(text.trim(), `${locale}${path}`).not.toBe('');
+  });
+  it('keeps the agreed placeholders', () => {
+    for (const locale of LOCALES) {
+      const timeline = Object.fromEntries(leaves(getContent(locale).copy.resume.timeline));
+      for (const [path, expected] of Object.entries(PLACEHOLDERS)) expect(holes(timeline[path]), `${locale}${path}`).toEqual(expected);
+    }
+  });
+});
+
+describe('resume facts', () => {
+  const { profile } = getContent('en');
+  it('dates every job; end is null exactly for the current one', () => {
+    expect(profile.experience.map((f) => [f.id, f.start, f.end])).toEqual([
+      ['home-power', '2025-05', null], ['mercadeo-virtual', '2021-03', '2025-02'], ['atlas-global', '2020-01', '2020-11'],
+    ]);
+    for (const fact of profile.experience) expect(fact.current, fact.id).toBe(fact.end === null);
+  });
+  it('pairs the education facts with the copy in both locales, newest end first', () => {
+    for (const locale of LOCALES) expect(getContent(locale).copy.resume.education.map((e) => e.id)).toEqual(profile.education.map((f) => f.id));
+    expect(profile.education.map((f) => [f.id, f.start, f.end])).toEqual([
+      ['systems-engineering', '2017', '2025'], ['nestjs-microservices', '2021', '2021'], ['react-nextjs', '2020', '2020'],
+    ]);
+  });
+  it('uses the agreed span labels', () => {
+    expect(profile.experience.map((f) => f.short)).toEqual(['Home Power', 'Mercadeo Virtual', 'Atlas Global']);
+    expect(getContent('en').copy.resume.education.map((e) => e.short)).toEqual(['Systems Engineering', 'NestJS', 'React · Next']);
+    expect(getContent('es').copy.resume.education.map((e) => e.short)).toEqual(['Ing. de Sistemas', 'NestJS', 'React · Next']);
   });
 });

@@ -117,6 +117,9 @@ export const profile = {
       location: 'Medellín, Colombia',
       accent: 'orange',
       current: true,
+      start: '2025-05',
+      end: null,
+      short: 'Home Power',
       tech: [
         { label: 'Angular 18/19', tech: 'angular' },
         { label: 'React', tech: 'react' },
@@ -140,6 +143,9 @@ export const profile = {
       location: 'Medellín, Colombia',
       accent: 'violet',
       current: false,
+      start: '2021-03',
+      end: '2025-02',
+      short: 'Mercadeo Virtual',
       tech: [
         { label: 'React.js', tech: 'react' },
         { label: 'Next.js', tech: 'nextjs' },
@@ -171,6 +177,9 @@ export const profile = {
       location: 'Medellín, Colombia',
       accent: 'teal',
       current: false,
+      start: '2020-01',
+      end: '2020-11',
+      short: 'Atlas Global',
       tech: [
         { label: 'Salesforce', tech: 'salesforce' },
         { label: 'HTML', tech: 'html' },
@@ -179,6 +188,11 @@ export const profile = {
         { label: 'PHP', tech: 'php' },
       ],
     },
+  ],
+  education: [
+    { id: 'systems-engineering', start: '2017', end: '2025' },
+    { id: 'nestjs-microservices', start: '2021', end: '2021' },
+    { id: 'react-nextjs', start: '2020', end: '2020' },
   ],
   testimonials: [
     { id: 'paula', givenName: 'Paula Andrea', familyName: 'Bolivar Uribe', initials: 'PB', accent: 'orange' },

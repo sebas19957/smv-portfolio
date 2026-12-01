@@ -1,0 +1,145 @@
+---
+/**
+ * One job: the shared panel head, then three columns (duties, achievements, stack). A swipe card
+ * under 64rem, a stacked block on wide screens without the pin, and a pinned step (shown one at a
+ * time, hidden with opacity only) while pinned.
+ */
+import { pad2 } from '../../i18n';
+import type { ResumeTimelineCopy } from '../../i18n/types';
+import TechChip from '../../shared/ui/TechChip.astro';
+import ReadingList from './ReadingList.astro';
+import ResumePanelHead from './ResumePanelHead.astro';
+import type { JobView } from './resume-view';
+
+interface Props {
+  job: JobView;
+  /** Number of jobs. */
+  total: number;
+  copy: {
+    workHeading: string;
+    tasksLabel: string;
+    achievementsLabel: string;
+    presentLabel: string;
+    timeline: ResumeTimelineCopy;
+  };
+}
+
+const { job, total, copy } = Astro.props;
+const step = job.number - 1;
+const { meta, stackLabel } = copy.timeline;
+const rows = [
+  { label: meta.period, value: job.period },
+  { label: meta.location, value: job.location },
+  { label: meta.span, value: job.duration, months: job.months },
+];
+---
+
+<li id={`resume-${job.id}`} class:list={['resume-panel', `accent-${job.accent}`]} data-resume-panel={step} data-pin-step={step}>
+  <ResumePanelHead
+    badge={pad2(job.number)}
+    kicker={`${copy.workHeading} · ${pad2(job.number)} / ${pad2(total)}`}
+    title={job.position}
+    company={job.company}
+    description={job.description}
+    meta={rows}
+    sharedHeight
+  />
+  <div class="job__cols">
+    <ReadingList class="job__col" kind="duties" label={copy.tasksLabel} items={job.duties} />
+    <ReadingList class="job__col" kind="achievements" label={copy.achievementsLabel} items={job.achievements} />
+    <section class="job__col job__stack">
+      <h4 class="hud-label job__stack-head"><span>{stackLabel}</span><span aria-hidden="true">{pad2(job.tech.length)}</span></h4>
+      <div class="job__chip-window" data-chip-window>
+        <div class="job__chips" data-chip-track>
+          {job.current && <span class="chip" data-tone="status">{copy.presentLabel}</span>}
+          {job.tech.map((chip) => <TechChip label={chip.label} tech={chip.tech} />)}
+        </div>
+      </div>
+    </section>
+  </div>
+</li>
+
+<style>
+  .resume-panel {
+    scroll-margin-top: var(--stuck-top);
+  }
+
+  .job__cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+
+  .job__cols > :global(.job__col) {
+    min-height: 0;
+    padding: 16px 28px 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .job__cols > :global(.job__col:last-child) {
+    padding-right: calc(28px + var(--pin-safe-right));
+    border-right: 0;
+  }
+
+  .job__stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .job__stack-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    font-size: 10px;
+    color: var(--faint);
+  }
+
+  .job__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+  }
+
+  /* ---------- Swipe: one column per card, hairlines between the columns ---------- */
+  @media (max-width: 63.999rem) {
+    .job__cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .job__cols > :global(.job__col),
+    .job__cols > :global(.job__col:last-child) {
+      padding: 16px 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .job__cols > :global(.job__col:last-child) {
+      border-bottom: 0;
+    }
+  }
+
+  /* ---------- Static: the lists end clear of the next panel ---------- */
+  @media (min-width: 64rem) {
+    :global([data-resume]:not([data-pinned])) .job__cols > :global(.job__col) {
+      padding-bottom: 28px;
+    }
+  }
+
+  /* ---------- Pinned: the columns fill the panel under the fixed head ---------- */
+  :global([data-pinned]) .job__cols {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  :global([data-pinned]) .job__chip-window {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  :global([data-pin-active]) .job__chips {
+    will-change: transform;
+  }
+</style>

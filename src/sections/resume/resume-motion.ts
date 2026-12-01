@@ -1,157 +1,99 @@
-import { decode, revealLines, type TextMotion } from '../../features/text-motion/text-motion';
-import { noop, type Dispose } from '../../shared/lib/dispose';
-import gsap, { DUR, EASE, MQ, STAGGER, ScrollTrigger } from '../../shared/motion/gsap';
+import type Lenis from 'lenis';
+import { combine, noop, type Dispose } from '../../shared/lib/dispose';
+import gsap, { fontsReady, MQ, requestRefresh } from '../../shared/motion/gsap';
+import { mountPinnedSection } from '../../shared/motion/pinned/pinned-section';
+import { bindSpanJumps, readTimeline } from './resume-lanes';
+import { createResumeScene } from './resume-scene';
+import { resumeStepWeights } from './resume-steps';
+import { initResumeSwipe } from './resume-swipe';
+import type { ResumeTimeline } from './resume-timeline';
+
+/**
+ * Pinned scroll distance per unit of step weight, in vh. The Resume weights total 5.44 (three jobs
+ * growing with their lists, then the education sweep), so the pin is about 544vh, close to the
+ * approved prototype's 532vh. Tune it by feel between 450 and 600vh of pin.
+ */
+export const RESUME_STEP_VH = 100;
 
 export interface ResumeMotionOptions {
-  /** Triggers and splits wait for this (the preloader's `revealed`); start states do not. */
+  /** Triggers arm once this resolves (the preloader's `revealed`); start states do not wait. */
   readonly ready: Promise<void>;
-}
-
-/** Cues inside an experience row's entrance, in seconds. */
-const ROW = { count: 0.6, decodeAt: 0.1, roleAt: 0.15, fadeAt: 0.45, chipsAt: 0.55, chipStagger: 0.035 } as const;
-
-/** Cues inside an education cell's reveal, in seconds. */
-const EDUCATION = { rise: 40, decodeAt: 0.35 } as const;
-
-/** Counts a zero-padded index ("03") up from zero, keeping its width. Returns the restore. */
-function countUp(el: HTMLElement, tl: gsap.core.Timeline, at: number): () => void {
-  const text = el.textContent ?? '';
-  const value = Number.parseInt(text, 10);
-  if (Number.isNaN(value)) return () => {};
-  const pad = (n: number) => String(Math.round(n)).padStart(text.length, '0');
-  const tally = { value: 0 };
-  el.textContent = pad(0);
-  tl.to(
-    tally,
-    {
-      value,
-      duration: ROW.count,
-      ease: 'power2.out',
-      onUpdate: () => {
-        el.textContent = pad(tally.value);
-      },
-    },
-    at,
-  );
-  return () => {
-    el.textContent = text;
-  };
+  /** Smooth scroller for the span jumps; `null` under reduced motion. */
+  readonly lenis: Lenis | null;
 }
 
 /**
- * Resume section motion (markup in `ResumeSection.astro`, `ExperienceRow.astro`, `EducationCell.astro`):
- * - each experience row, as it enters: the index counts up, the dates, company and list labels
- *   decode, the role rises line by line, the description fades up and the chips pop one by one;
- * - the task and achievement items rise in batches, one `items` stagger apart;
- * - wide screens: the stuck meta column's progress hairline fills (`scaleY`) across its row;
- * - education cells open from the bottom (`clip-path`) with their contents rising out of the cut,
- *   and their index numbers decode.
- * Text waits with opacity only, so nothing leaves the accessibility tree. Reduced motion: final state.
+ * Static mode (wide screens without the pin): a span button jumps to its panel. Lenis and
+ * `scrollIntoView` both honour the panels' `scroll-margin-top: var(--stuck-top)`, so the panel
+ * lands right under the stuck section eyebrow either way.
  */
-export function initResumeMotion({ ready }: ResumeMotionOptions): Dispose {
-  const section = document.getElementById('resume');
-  if (!section) return noop;
-  const rows = gsap.utils.toArray<HTMLElement>('[data-experience]', section);
+function bindStaticJumps(root: HTMLElement, lenis: Lenis | null): Dispose {
+  return bindSpanJumps(root, (step) => {
+    const panel = root.querySelector<HTMLElement>(`[data-swipe-track] > [data-resume-panel="${step}"]`);
+    if (!panel) return;
+    if (lenis) lenis.scrollTo(panel);
+    else panel.scrollIntoView({ block: 'start' });
+  });
+}
+
+/** List lines per job panel (duties plus achievements), in step order: each job's step grows with them. */
+function listSizes(root: HTMLElement, jobs: number): number[] {
+  return Array.from(
+    { length: jobs },
+    (_, step) => root.querySelectorAll(`[data-swipe-track] > [data-resume-panel="${step}"] [data-list-item]`).length,
+  );
+}
+
+/**
+ * Resume section motion (markup in `ResumeSection.astro`), one controller per layout:
+ * - swipe (under 64rem): `initResumeSwipe`, the mini ruler follows the snapped card;
+ * - static (64rem and up without the pin): the span buttons jump to their panels;
+ * - pinned (`MQ.pinned`): `mountPinnedSection` sticks the stage and drives the dimension-line scene
+ *   (`createResumeScene`) from the scroll; it owns its own matchMedia, so it is mounted beside the
+ *   one above, not inside it.
+ */
+export function initResumeMotion({ ready, lenis }: ResumeMotionOptions): Dispose {
+  const root = document.querySelector<HTMLElement>('[data-resume]');
+  if (!root) return noop;
+  // The section root is the pin track (`data-pin-track`); its stage is the first in-flow child.
+  const stage = root.querySelector<HTMLElement>(':scope > [data-pin-stage]');
+
+  // Read before anything is created, so a markup that cannot be read leaves nothing to undo. It runs
+  // while the client boot lists its inits: logged, never rethrown, so the inits after it still run.
+  let pin: { readonly stage: HTMLElement; readonly timeline: ResumeTimeline; readonly weights: number[] } | null = null;
+  if (stage) {
+    try {
+      const timeline = readTimeline(root);
+      const educationCount = root.querySelectorAll('[data-swipe-track] [data-edu-card]').length;
+      pin = { stage, timeline, weights: resumeStepWeights(listSizes(root, timeline.work.length), educationCount) };
+    } catch (error) {
+      console.error('[resume] the section markup cannot be read; its motion stays off', error);
+      return noop;
+    }
+  }
+
   const mm = gsap.matchMedia();
-
-  mm.add(MQ.motion, (context) => {
-    const motions: TextMotion[] = [];
-    const restores: Array<() => void> = [];
-    let alive = true;
-
-    const entrances = rows.map((row) => {
-      const tl = gsap.timeline({ paused: true });
-      const index = row.querySelector<HTMLElement>('[data-experience-index]');
-      if (index) restores.push(countUp(index, tl, 0));
-
-      gsap.utils.toArray<HTMLElement>('[data-experience-decode]', row).forEach((label, i) => {
-        const decoder = decode(label, { scrollTrigger: false, after: ready });
-        motions.push(decoder);
-        tl.call(() => decoder.play(), undefined, ROW.decodeAt + i * STAGGER.items);
-      });
-
-      const role = row.querySelector<HTMLElement>('[data-experience-role]');
-      if (role) {
-        const lines = revealLines(role, { scrollTrigger: false, after: ready });
-        motions.push(lines);
-        tl.call(() => lines.play(), undefined, ROW.roleAt);
-      }
-
-      const fades = gsap.utils.toArray<HTMLElement>('[data-experience-fade]', row);
-      if (fades.length) {
-        gsap.set(fades, { opacity: 0, y: 16 });
-        tl.to(fades, { opacity: 1, y: 0, duration: DUR.reveal, ease: EASE.out }, ROW.fadeAt);
-      }
-
-      const chips = [...(row.querySelector('[data-experience-chips]')?.children ?? [])];
-      if (chips.length) {
-        gsap.set(chips, { opacity: 0, scale: 0.8 });
-        tl.to(chips, { opacity: 1, scale: 1, duration: DUR.base, ease: EASE.out, stagger: ROW.chipStagger }, ROW.chipsAt);
-      }
-      return { row, tl };
-    });
-
-    const items = gsap.utils.toArray<HTMLElement>('[data-experience-item]', section);
-    gsap.set(items, { opacity: 0, y: 16 });
-
-    const education = gsap.utils.toArray<HTMLElement>('[data-education]', section).map((cell) => {
-      const index = cell.querySelector<HTMLElement>('[data-education-index]');
-      const decoder = index ? decode(index, { scrollTrigger: false, after: ready }) : null;
-      if (decoder) motions.push(decoder);
-      gsap.set(cell, { clipPath: 'inset(100% -1px -1px -1px)' });
-      gsap.set(cell.children, { y: EDUCATION.rise });
-      const tl = gsap.timeline({ paused: true });
-      tl.to(cell, { clipPath: 'inset(0% -1px -1px -1px)', duration: DUR.reveal, ease: EASE.inOut, clearProps: 'clipPath' }, 0);
-      tl.to(cell.children, { y: 0, duration: DUR.curtain, ease: EASE.out, stagger: 0.04, clearProps: 'transform' }, 0);
-      if (decoder) tl.call(() => decoder.play(), undefined, EDUCATION.decodeAt);
-      return { cell, tl };
-    });
-
-    void ready.then(() => {
-      if (!alive) return;
-      context.add(() => {
-        entrances.forEach(({ row, tl }) =>
-          ScrollTrigger.create({ trigger: row, start: 'top 80%', once: true, onEnter: () => void tl.play() }),
-        );
-        ScrollTrigger.batch(items, {
-          start: 'top 90%',
-          once: true,
-          onEnter: (batch) =>
-            void gsap.to(batch, { opacity: 1, y: 0, duration: DUR.reveal, ease: EASE.out, stagger: STAGGER.items, clearProps: 'opacity,transform' }),
-        });
-        ScrollTrigger.batch(
-          education.map(({ cell }) => cell),
-          {
-            start: 'top 88%',
-            once: true,
-            onEnter: (batch) =>
-              batch.forEach((cell, i) => education.find((entry) => entry.cell === cell)?.tl.delay(i * STAGGER.items).play()),
-          },
-        );
-      });
-    });
-
-    return () => {
-      alive = false;
-      entrances.forEach(({ tl }) => tl.kill());
-      education.forEach(({ tl }) => tl.kill());
-      motions.forEach((motion) => motion.dispose());
-      restores.forEach((restore) => restore());
-    };
+  mm.add({ swipe: '(max-width: 63.999rem)', wide: '(min-width: 64rem)', pinned: MQ.pinned }, (context) => {
+    const { swipe = false, wide = false, pinned = false } = context.conditions ?? {};
+    if (swipe) return initResumeSwipe(root);
+    if (wide && !pinned) return bindStaticJumps(root, lenis);
+    return undefined;
   });
 
-  // The stuck meta column's progress hairline (sticky only exists on wide screens).
-  mm.add(MQ.wide, () => {
-    rows.forEach((row) => {
-      const progress = row.querySelector<HTMLElement>('[data-experience-progress]');
-      if (!progress) return;
-      gsap.fromTo(
-        progress,
-        { scaleY: 0 },
-        { scaleY: 1, ease: 'none', scrollTrigger: { trigger: row, start: 'top center', end: 'bottom center', scrub: true } },
-      );
+  let pinned: Dispose = noop;
+  if (pin) {
+    const { timeline, weights } = pin;
+    pinned = mountPinnedSection({
+      track: root,
+      stage: pin.stage,
+      weights,
+      lenis,
+      stepVh: RESUME_STEP_VH,
+      scene: (controls) => createResumeScene(root, controls, { ready, timeline, weights }),
     });
-  });
+  }
+  // Late font swaps change the section's height and the label widths the chart measures on refresh.
+  void fontsReady().then(requestRefresh);
 
-  return () => mm.revert();
+  return combine([() => mm.revert(), pinned]);
 }

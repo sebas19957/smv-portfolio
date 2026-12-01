@@ -199,6 +199,8 @@ export const en = {
     ],
     education: [
       {
+        id: 'systems-engineering',
+        short: 'Systems Engineering',
         title: 'Systems Engineering',
         institution: 'University of Medellín',
         period: '2017 - 2025',
@@ -206,6 +208,8 @@ export const en = {
         category: 'systems',
       },
       {
+        id: 'nestjs-microservices',
+        short: 'NestJS',
         title: 'NestJS + Microservices: Scalable and Modular Applications',
         institution: 'Udemy',
         period: '2021',
@@ -213,6 +217,8 @@ export const en = {
         category: 'diploma',
       },
       {
+        id: 'react-nextjs',
+        short: 'React · Next',
         title: 'Diploma in React.js and Next.js',
         institution: 'Udemy',
         period: '2020',
@@ -220,6 +226,18 @@ export const en = {
         category: 'diploma',
       },
     ],
+    timeline: {
+      scale: 'Scale 1 : 1 month · newest → oldest',
+      scrollHint: 'Scroll to move the playhead',
+      now: 'Now',
+      lanes: { time: 'Time', work: 'Work · {count}', education: 'Edu · {count}' },
+      lanesLabel: 'Timeline: go to a job or to education',
+      jumpTo: 'Go to {name}',
+      meta: { period: 'Period', location: 'Location', span: 'Span', entries: 'Entries' },
+      stackLabel: 'Stack',
+      entries: '{count} entries',
+      duration: { year: '{n} yr', years: '{n} yrs', month: '{n} mo', months: '{n} mo' },
+    },
   },
   projects: {
     title: 'My Projects',

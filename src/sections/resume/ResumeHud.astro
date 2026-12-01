@@ -1,0 +1,71 @@
+---
+/**
+ * Pinned-mode top bar: section index and title, the chart scale, and the scroll hint. Decorative
+ * (the heading above the pin carries the section's name) and shown only while pinned. Every text is
+ * its own decode target holding a single text node, so the index stays outside the title's.
+ */
+import { sectionIndex } from '../../i18n';
+
+interface Props {
+  workHeading: string;
+  educationHeading: string;
+  scale: string;
+  scrollHint: string;
+}
+
+const { workHeading, educationHeading, scale, scrollHint } = Astro.props;
+const title = `${workHeading} · ${educationHeading}`;
+---
+
+<div class="hud" aria-hidden="true" data-resume-hud>
+  <p class="hud-label hud__title"><b data-hud-decode>{sectionIndex('resume')}</b> <span data-hud-decode>{title}</span></p>
+  <p class="hud-label hud__scale"><span data-hud-decode>{scale}</span></p>
+  <p class="hud-label hud__hint" data-resume-hint><i class="hud__dot"></i><span data-hud-decode>{scrollHint}</span></p>
+</div>
+
+<style>
+  .hud {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    height: var(--resume-hud-h);
+    padding: 0 calc(24px + var(--pin-safe-right)) 0 24px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .hud > p {
+    white-space: nowrap;
+  }
+
+  .hud__title {
+    color: var(--ink);
+  }
+
+  .hud__title b {
+    font-weight: 700;
+    color: var(--accent-ink);
+  }
+
+  .hud__scale,
+  .hud__hint {
+    color: var(--faint);
+  }
+
+  .hud__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .hud__dot {
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+  }
+
+  :global([data-pinned]) .hud {
+    display: flex;
+    flex: none;
+  }
+</style>

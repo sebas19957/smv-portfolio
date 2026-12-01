@@ -50,7 +50,7 @@ export function bootClient(): Dispose {
     initAboutMotion({ ready: preloader.revealed }),
     initMarquee({ ready: preloader.revealed }),
     initSkillsMotion({ ready: preloader.revealed, lenis: smooth.lenis }),
-    initResumeMotion({ ready: preloader.revealed }),
+    initResumeMotion({ ready: preloader.revealed, lenis: smooth.lenis }),
     initCollectionFilters(),
     initScrollRail({ lenis: smooth.lenis, intro }),
     initProjectSheet(smooth.lenis, preloader.done),

@@ -140,7 +140,20 @@ export interface ExperienceFact {
   readonly location: string;
   readonly accent: AccentKey;
   readonly current: boolean;
+  /** First month, 'YYYY-MM'. */
+  readonly start: string;
+  /** Last month, 'YYYY-MM'; null while current. */
+  readonly end: string | null;
+  /** Span label on the timeline; the full company name stays in the panel. */
+  readonly short: string;
   readonly tech: readonly TechChip[];
+}
+
+/** Dates are 'YYYY' or 'YYYY-MM'; paired with `EducationCopy` by `id`. */
+export interface EducationFact {
+  readonly id: string;
+  readonly start: string;
+  readonly end: string;
 }
 
 export interface TestimonialFact {
@@ -165,6 +178,7 @@ export interface Profile {
   readonly socials: readonly SocialLink[];
   readonly skills: readonly SkillFact[];
   readonly experience: readonly ExperienceFact[];
+  readonly education: readonly EducationFact[];
   readonly testimonials: readonly TestimonialFact[];
   readonly siteUrl: string;
 }
@@ -278,11 +292,35 @@ export interface ExperienceCopy {
 }
 
 export interface EducationCopy {
+  readonly id: string;
+  /** Span label on the timeline. */
+  readonly short: string;
   readonly title: string;
   readonly institution: string;
   readonly period: string;
   readonly description: string;
   readonly category: EducationCategory;
+}
+
+/** Duration labels; each holds `{n}`. */
+export interface DurationCopy {
+  readonly year: string;
+  readonly years: string;
+  readonly month: string;
+  readonly months: string;
+}
+
+export interface ResumeTimelineCopy {
+  readonly scale: string;
+  readonly scrollHint: string;
+  readonly now: string;
+  readonly lanes: { readonly time: string; readonly work: string; readonly education: string };
+  readonly lanesLabel: string;
+  readonly jumpTo: string;
+  readonly meta: { readonly period: string; readonly location: string; readonly span: string; readonly entries: string };
+  readonly stackLabel: string;
+  readonly entries: string;
+  readonly duration: DurationCopy;
 }
 
 export interface ResumeCopy {
@@ -297,6 +335,7 @@ export interface ResumeCopy {
   readonly educationCategories: Readonly<Record<EducationCategory, string>>;
   readonly experience: readonly ExperienceCopy[];
   readonly education: readonly EducationCopy[];
+  readonly timeline: ResumeTimelineCopy;
 }
 
 export interface ProjectsCopy {
