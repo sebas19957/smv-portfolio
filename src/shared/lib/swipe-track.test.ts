@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindSwipeTrack, nearestIndex } from './swipe-track';
+import { frame } from './swipe-track.test-utils';
 
 describe('nearestIndex', () => {
   it.each([[0, 0], [140, 0], [160, 1], [10_000, 2], [-50, 0]])('position %d → card %d', (position, index) => {
@@ -18,9 +19,6 @@ function place(el: HTMLElement, left: number, width: number): void {
 function define(el: HTMLElement, values: Record<string, number>): void {
   for (const [key, value] of Object.entries(values)) Object.defineProperty(el, key, { configurable: true, value });
 }
-
-/** Lets the scroll handler's animation frame run. */
-const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 describe('bindSwipeTrack', () => {
   let track: HTMLElement;

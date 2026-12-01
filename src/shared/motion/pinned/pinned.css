@@ -8,3 +8,6 @@
 /* `clip` makes no formatting context, so a block stage becomes flow-root to keep a first child's top
    margin from collapsing through it. Zero specificity: a section's own display (grid, flex) still wins. */
 :where([data-pin-track][data-pinned] > [data-pin-stage]) { display: flow-root; }
+@property --pin-safe-right { syntax: '<length>'; inherits: true; initial-value: 0px; }
+/* 60px: the fixed scroll-rail strip (RAIL_LAYOUT.railW), as Skills' --skills-safe-right. */
+html[data-ruler='on'] [data-pin-track] { --pin-safe-right: max(0px, calc(60px - max(0px, (100vw - var(--frame-max)) / 2))); }

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { frame, layOutCards, sizeTrack, swipeTo as swipeTrackTo } from '../../shared/lib/swipe-track.test-utils';
 import gsap, { ScrollTrigger } from '../../shared/motion/gsap';
 import { initSkillsSwipe } from './skills-swipe';
 
@@ -29,8 +30,6 @@ const markup = () => `
       ).join('')}
     </ol>
   </div>`;
-
-const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 /**
  * IntersectionObserver stand-in (happy-dom has no layout): `flush()` reports each observed card's
@@ -86,12 +85,8 @@ describe('initSkillsSwipe', () => {
   const tweenCounts = () => cards().flatMap(fills).map((fill) => gsap.getTweensOf(fill).length);
   const observer = () => FakeIntersectionObserver.last!;
 
-  /** Swipes the track to `left`; cards snap 300px apart (happy-dom has no layout). */
-  async function swipeTo(left: number): Promise<void> {
-    track.scrollLeft = left;
-    track.dispatchEvent(new Event('scroll'));
-    await frame();
-  }
+  /** Swipes the track to `left`; cards snap 300px apart (the shared layout stubs). */
+  const swipeTo = (left: number) => swipeTrackTo(track, left);
 
   /** Then a rendered frame reports what is in view. */
   async function swipeAndLook(left: number): Promise<void> {
@@ -100,10 +95,7 @@ describe('initSkillsSwipe', () => {
   }
 
   /** Sizes the visible track (the track box sits at x = 0) and its scroll range. */
-  function size(clientWidth: number, scrollWidth: number): void {
-    Object.defineProperty(track, 'clientWidth', { configurable: true, value: clientWidth });
-    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: scrollWidth });
-  }
+  const size = (clientWidth: number, scrollWidth: number) => sizeTrack(track, clientWidth, scrollWidth);
 
   beforeEach(() => {
     document.body.innerHTML = markup();
@@ -112,12 +104,7 @@ describe('initSkillsSwipe', () => {
     track.scrollTo = vi.fn();
     size(300, 1000);
     // 280px cards, 300px apart, moving with the track's scroll.
-    cards().forEach((card, i) => {
-      card.getBoundingClientRect = () => {
-        const left = 300 * i - track.scrollLeft;
-        return { left, right: left + 280, x: left, y: 0, top: 0, bottom: 100, width: 280, height: 100, toJSON: () => ({}) };
-      };
-    });
+    layOutCards(track, cards());
     FakeIntersectionObserver.last = null;
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
     // The track's entrance trigger cannot measure in happy-dom: it fires right after `ready`.
