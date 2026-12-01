@@ -1,0 +1,170 @@
+---
+import { images } from '../../assets/images';
+import { sectionIndex, type PortfolioContent } from '../../i18n';
+import Button from '../../shared/ui/Button.astro';
+import BrandLogo from '../../shared/ui/BrandLogo.astro';
+import { resolveBrandIcon } from '../../shared/ui/brand-icons';
+import SegmentedGroup from '../../shared/ui/SegmentedGroup.astro';
+import Section from '../../shared/ui/Section.astro';
+import HeroName from './HeroName.astro';
+import HeroPortrait from './HeroPortrait.astro';
+import HeroTyped from './HeroTyped.astro';
+
+interface Props {
+  content: PortfolioContent;
+}
+
+const { content } = Astro.props;
+const { copy, profile } = content;
+const { hero, ui, footer } = copy;
+---
+
+<Section
+  id="home"
+  index={sectionIndex('home')}
+  label={hero.greeting}
+  aside={hero.roles.join(' · ')}
+>
+  {/* `data-preloader-follow`: rises 6vh into place while the preloader panel lifts off it. */}
+  <div class="hero section-pad" data-hero data-preloader-follow>
+    <HeroName lines={profile.nameLines} />
+
+    <div class="hero__body" data-hero-body>
+      <HeroTyped tagline={hero.tagline} fixed={hero.fixedPhrase} phrases={hero.typedPhrases} />
+
+      <div class="hero__actions">
+        <Button href="#contact" variant="primary" size="lg" icon="message-circle" data-hero-item data-magnetic>
+          {hero.ctaPrimary}
+        </Button>
+        <Button href="#resume" variant="secondary" size="lg" icon="file-text" data-hero-item data-magnetic>
+          {hero.ctaSecondary}
+        </Button>
+      </div>
+
+      <p class="body-copy hero__note" data-hero-item>
+        <span class="text-ink">{copy.contact.emailLabel}:</span>{' '}
+        <a class="inline-link" href={`mailto:${profile.contactEmail}`}>{profile.contactEmail}</a>
+      </p>
+
+      <SegmentedGroup label={footer.followHeading} class="hero__social" data-hero-item data-hero-wipe>
+        {
+          profile.socials.map((social) => (
+            <Button
+              href={social.href}
+              variant="ghost"
+              size="cell"
+              external={social.id !== 'email'}
+              aria-label={social.id !== 'email' ? `${social.label} ${ui.opensInNewTab}` : undefined}
+            >
+              <BrandLogo slot="icon" icon={resolveBrandIcon(social.icon)} class="hero__social-logo" />
+              {social.label}
+            </Button>
+          ))
+        }
+      </SegmentedGroup>
+    </div>
+
+    <HeroPortrait
+      image={images.me}
+      alt={hero.portraitAlt}
+      statusLabel={hero.statusLabel}
+      statusValue={hero.statusValue}
+      experienceLabel={hero.experienceLabel}
+      experienceValue={profile.yearsOfExperience}
+    />
+  </div>
+</Section>
+
+<style>
+  /*
+   * Stacked below 1024px: name, copy, then the figure standing on the section's closing hairline
+   * (no bottom padding under it); the hero clips the figure's entrance at that line.
+   * `--hero-name-size` drives the name and the figure's overlap with it.
+   */
+  .hero {
+    --hero-name-size: clamp(3.25rem, min(8.6vw, (100vw - 100px) / 10), 9rem);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+  }
+
+  .hero.section-pad {
+    padding-bottom: 0;
+  }
+
+  /* A tight column: wide enough for the social strip on one row (~632px). */
+  .hero__body {
+    min-width: 0;
+    max-width: 40rem;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .hero__note {
+    margin-top: 16px;
+  }
+
+  .hero__social {
+    margin-top: 24px;
+  }
+
+  /* Logos at the label's optical size (cap height of the 11px mono label). */
+  .hero__social :global(.hero__social-logo) {
+    font-size: 12px;
+  }
+
+  .hero :global(.figure) {
+    margin-top: 48px;
+  }
+
+  /*
+   * From 1024px: the name runs across the whole frame (sized so its longest line, ~10em, leaves
+   * room for the specimen labels and the rail); below it the copy keeps a tight left column and
+   * the figure stands bottom-right on the closing hairline, its head rising into the second name
+   * line so type and image share the space (the portrait sits in front of the letters it overlaps;
+   * the name keeps its own stacking context so its specimen overlay stays behind its glyphs).
+   */
+  @media (min-width: 64rem) {
+    .hero {
+      --hero-name-size: clamp(3.25rem, min(8.6vw, (min(100vw, var(--frame-max)) - 200px) / 10), 9rem);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto 1fr;
+      column-gap: 40px;
+    }
+
+    .hero > :global(.name) {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      z-index: 1;
+    }
+
+    .hero__body {
+      grid-column: 1;
+      grid-row: 2;
+      padding-bottom: 80px;
+    }
+
+    /*
+     * The transparent band above the head is ~11% of the figure's width: pull the figure up by it
+     * plus a share of the name size, so the hair just meets the second line's lower half. Its right
+     * margin keeps it clear of the 60px scroll rail where the frame is full-bleed.
+     */
+    .hero :global(.figure) {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: end;
+      /* In front of the name (z-index 1) where the head rises into it. */
+      z-index: 2;
+      margin-top: calc(-0.42 * var(--hero-name-size) - 11%);
+      margin-right: max(0px, 28px - max(0px, (100vw - var(--frame-max)) / 2));
+    }
+  }
+</style>

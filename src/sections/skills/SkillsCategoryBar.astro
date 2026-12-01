@@ -1,0 +1,198 @@
+---
+/**
+ * Category bar: seven real buttons, one per series, that jump to it (pinned stop, static list or
+ * swipe card; wired by the skills controllers). The current one carries `aria-current="step"`.
+ * Hidden without JS, where the buttons could not do anything.
+ */
+import { fillTemplate, pad2 } from '../../i18n';
+import type { SkillCategory, SkillsPlateCopy } from '../../i18n/types';
+import type { SeriesGroup } from './skills-model';
+
+interface Props {
+  series: readonly SeriesGroup[];
+  plate: SkillsPlateCopy;
+  labels: Readonly<Record<SkillCategory, string>>;
+}
+
+const { series, plate, labels } = Astro.props;
+---
+
+<nav class="skills-bar" aria-label={plate.barLabel} data-skills-bar>
+  <span class="skills-bar__progress" aria-hidden="true" data-bar-progress></span>
+  {
+    series.map((group) => (
+      <button
+        type="button"
+        class:list={['skills-bar__button', `accent-${group.accent}`]}
+        aria-controls={`skills-series-${group.category}`}
+        data-series-button={group.number - 1}
+      >
+        <span class="skills-bar__swatch" aria-hidden="true" />
+        <span class="skills-bar__number" aria-hidden="true">{pad2(group.number)}</span>
+        <span class="skills-bar__name">{labels[group.category]}</span>
+        <span class="skills-bar__count" aria-hidden="true">{pad2(group.stats.count)}</span>
+        <span class="sr-only">{fillTemplate(plate.countLabel, { count: group.stats.count })}</span>
+      </button>
+    ))
+  }
+</nav>
+
+<style>
+  .skills-bar {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-block: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .skills-bar__progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -1px;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+  }
+
+  .skills-bar__button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0 16px;
+    border-left: 1px solid var(--line);
+    text-align: left;
+    color: var(--faint);
+    transition:
+      color 0.2s linear,
+      background-color 0.2s linear;
+  }
+
+  .skills-bar__button:first-of-type {
+    border-left: 0;
+  }
+
+  @media (hover: hover) {
+    .skills-bar__button:hover {
+      color: var(--ink);
+      background: var(--bg-sunken);
+    }
+  }
+
+  .skills-bar__swatch {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    background: var(--app);
+    opacity: 0.35;
+    transition:
+      opacity 0.2s linear,
+      transform 0.3s var(--ease-out);
+  }
+
+  .skills-bar__number,
+  .skills-bar__count {
+    flex-shrink: 0;
+    font: 500 10px/1 var(--font-mono);
+    letter-spacing: 0.12em;
+  }
+
+  .skills-bar__name {
+    overflow: hidden;
+    font-family: var(--font-display);
+    font-stretch: 112%;
+    font-weight: 600;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .skills-bar__count {
+    margin-left: auto;
+    letter-spacing: 0.1em;
+  }
+
+  .skills-bar__button[aria-current='step'] {
+    color: var(--ink-strong);
+    background: var(--bg-raised);
+  }
+
+  .skills-bar__button[aria-current='step'] .skills-bar__swatch {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+
+  .skills-bar__button[aria-current='step']::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--app);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skills-bar__button,
+    .skills-bar__swatch {
+      transition: none;
+    }
+  }
+
+  /* Swipe: a compact indicator stuck under the section eyebrow; names stay in the accessible name. */
+  @media (max-width: 63.999rem) {
+    .skills-bar {
+      position: sticky;
+      z-index: 5;
+      top: var(--stuck-top);
+      height: 44px;
+    }
+
+    .skills-bar__button {
+      justify-content: center;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    .skills-bar__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .skills-bar__count {
+      display: none;
+    }
+  }
+
+  /* Static: in flow above the series lists. */
+  @media (min-width: 64rem) {
+    .skills-bar {
+      height: 54px;
+    }
+  }
+
+  /* Pinned: along the bottom of the stage, clear of the scroll rail. */
+  :global([data-pinned]) .skills-bar {
+    position: absolute;
+    z-index: 4;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--skills-bar-h);
+    padding-right: var(--skills-safe-right);
+    border-bottom: 0;
+  }
+
+  /* Without JS the buttons have nothing to drive. */
+  :global(html:not(.js-motion)) .skills-bar {
+    display: none;
+  }
+</style>

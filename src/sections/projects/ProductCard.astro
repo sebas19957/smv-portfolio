@@ -1,0 +1,169 @@
+---
+/**
+ * One product: the info column (index, meta, name, part tabs, one panel per part) and its exploded
+ * scene. A scroll-snap card when swiping, a row with every part side by side when static, one
+ * step of the pin when pinned (the motion shows one product at a time).
+ */
+import { fillTemplate, pad2 } from '../../i18n';
+import ExplodedScene from './ExplodedScene.astro';
+import PartPanel from './PartPanel.astro';
+import PartTabs from './PartTabs.astro';
+import ProductName from './ProductName.astro';
+import type { ProductView } from './projects-view';
+
+interface Props {
+  product: ProductView;
+  total: number;
+  copy: {
+    partsLabel: string;
+    technologies: string;
+    details: string;
+    imageSoon: string;
+    newTab: string;
+  };
+}
+
+const { product, total, copy } = Astro.props;
+const step = product.number - 1;
+const panelCopy = { technologies: copy.technologies, details: copy.details, imageSoon: copy.imageSoon, newTab: copy.newTab };
+---
+
+<li
+  class:list={['xv-product', `accent-${product.accent}`]}
+  data-xv-product={step}
+  data-pin-step={step}
+  data-xv-name={product.nameText}
+>
+  <div class="xv-info">
+    <div class="xv-head">
+      <p class="xv-index" data-xv-index>{`${pad2(product.number)} / ${pad2(total)}`}</p>
+      <p class="hud-label xv-meta" data-xv-meta-row>
+        <i class="xv-sq" aria-hidden="true"></i>
+        <span data-xv-meta>{product.meta}</span>
+      </p>
+      <ProductName name={product.name} />
+      <PartTabs product={product} label={fillTemplate(copy.partsLabel, { name: product.nameText })} />
+    </div>
+    <div class="xv-panels" data-xv-panels>
+      {product.parts.map((part) => <PartPanel part={part} copy={panelCopy} />)}
+    </div>
+  </div>
+  <ExplodedScene product={product} imageSoon={copy.imageSoon} />
+</li>
+
+<style>
+  .xv-info,
+  .xv-head {
+    min-width: 0;
+  }
+
+  /* The name's font size is capped by the head's width (ProductName, `cqi`). */
+  .xv-head {
+    container-type: inline-size;
+  }
+
+  .xv-index {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--faint);
+  }
+
+  .xv-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    color: var(--muted);
+  }
+
+  .xv-panels {
+    margin-top: 22px;
+  }
+
+  /* ---------- Swipe ---------- */
+  @media (max-width: 63.999rem) {
+    /* No JS (or a bundle that never ran): every part, one under the other. */
+    :global(:is(html:not(.js-motion), html.motion-failsafe)) .xv-panels > :global([data-xv-panel] + [data-xv-panel]) {
+      margin-top: 28px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+    }
+
+    /* With JS: the parts share one cell, so the card is as tall as its longest part; the tabs pick
+       the one shown (keyed on the failsafe too, so a bundle that never runs hides nothing, F12). */
+    :global(html.js-motion:not(.motion-failsafe)) .xv-panels {
+      display: grid;
+    }
+
+    :global(html.js-motion:not(.motion-failsafe)) .xv-panels > :global([data-xv-panel]) {
+      grid-area: 1 / 1;
+    }
+
+    :global(html.js-motion:not(.motion-failsafe)) .xv-panels > :global([data-xv-panel]:not([data-xv-on])) {
+      visibility: hidden;
+    }
+  }
+
+  /* ---------- Static: the head on the left, every part side by side on the right ---------- */
+  @media (min-width: 64rem) {
+    :global(.xv:not([data-pinned])) .xv-info {
+      display: grid;
+      grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+      gap: 0 32px;
+      align-items: start;
+    }
+
+    :global(.xv:not([data-pinned])) .xv-index {
+      margin-bottom: 18px;
+      font-size: 44px;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      color: var(--ink-strong);
+    }
+
+    :global(.xv:not([data-pinned])) .xv-panels {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      gap: 32px 0;
+      margin-top: 0;
+    }
+
+    :global(.xv:not([data-pinned])) .xv-panels > :global([data-xv-panel]) {
+      padding: 0 24px;
+      border-left: 1px solid var(--line);
+    }
+  }
+
+  /* ---------- Pinned: the info column of one step; its panels share one cell ---------- */
+  /* The bottom padding is the odometer's reserve: its digits, its 26px bottom padding and an 8px gap
+     (preflight F10). The gaps are fluid (ProjectsSection). */
+  :global([data-pinned]) .xv-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+    padding: var(--xv-pad-top) var(--xv-pad-end) calc(var(--xv-odo) + 34px) 24px;
+  }
+
+  :global([data-pinned]) .xv-index {
+    display: none;
+  }
+
+  :global([data-pinned]) .xv-meta {
+    margin-top: 0;
+  }
+
+  :global([data-pinned]) .xv-panels {
+    display: grid;
+    margin-top: var(--xv-panels-gap);
+  }
+
+  :global([data-pinned]) .xv-panels > :global([data-xv-panel]) {
+    grid-area: 1 / 1;
+  }
+
+  :global([data-pinned]) .xv-panels > :global([data-xv-panel]:not([data-xv-on])) {
+    visibility: hidden;
+  }
+</style>

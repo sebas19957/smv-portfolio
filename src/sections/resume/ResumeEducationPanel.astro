@@ -1,0 +1,233 @@
+---
+/**
+ * The education step: the shared panel head, then one card per entry (title, institution, period,
+ * category and description, with a large outlined index). While pinned, the cards light up in turn
+ * (`data-state`, written by resume-panels.ts).
+ */
+import { fillTemplate, pad2 } from '../../i18n';
+import type { ResumeTimelineCopy } from '../../i18n/types';
+import ResumePanelHead from './ResumePanelHead.astro';
+import { EDUCATION_ACCENT, type EducationView } from './resume-view';
+
+interface Props {
+  education: readonly EducationView[];
+  /** Pin step of this panel (after the jobs). */
+  step: number;
+  heading: string;
+  /** First start year - last end year. */
+  period: string;
+  timeline: ResumeTimelineCopy;
+}
+
+const { education, step, heading, period, timeline } = Astro.props;
+const count = pad2(education.length);
+const rows = [
+  { label: timeline.meta.period, value: period },
+  { label: timeline.meta.entries, value: count },
+];
+---
+
+<li id="resume-education" class:list={['resume-panel', `accent-${EDUCATION_ACCENT}`]} data-resume-panel={step} data-pin-step={step}>
+  <ResumePanelHead badge={pad2(step + 1)} kicker={`${heading} · ${fillTemplate(timeline.entries, { count })}`} title={heading} meta={rows} />
+  <ol class="edu">
+    {
+      education.map((entry) => (
+        <li class="edu__card" data-edu-card={entry.number - 1}>
+          <div class="edu__top">
+            <span class="hud-label edu__index" aria-hidden="true">{pad2(entry.number)}</span>
+            <span class="edu__chips">
+              <span class="chip" data-tone="status">{entry.categoryLabel}</span>
+              <span class="chip">{entry.period}</span>
+            </span>
+          </div>
+          <h4 class="edu__title">{entry.title}</h4>
+          <p class="hud-label edu__institution">{entry.institution}</p>
+          <p class="edu__desc">{entry.description}</p>
+          <span class="edu__numeral" aria-hidden="true">{pad2(entry.number)}</span>
+        </li>
+      ))
+    }
+  </ol>
+</li>
+
+<style>
+  .resume-panel {
+    scroll-margin-top: var(--stuck-top);
+  }
+
+  .edu {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .edu__card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 24px 28px;
+    border-right: 1px solid var(--line);
+  }
+
+  .edu__card:last-child {
+    padding-right: calc(28px + var(--pin-safe-right));
+    border-right: 0;
+  }
+
+  /* 3px bar along the top, drawn when the card is current (pinned). */
+  .edu__card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 3px;
+    background: var(--app);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+
+  .edu__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .edu__index {
+    color: var(--faint);
+  }
+
+  .edu__chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .edu__title {
+    margin-top: 22px;
+    font-family: var(--font-display);
+    font-weight: 620;
+    font-stretch: 118%;
+    font-size: 22px;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    color: var(--ink-strong);
+  }
+
+  .edu__institution {
+    margin-top: 10px;
+    font-size: 10.5px;
+    color: var(--app-ink);
+  }
+
+  .edu__desc {
+    margin-top: 12px;
+    font-size: 0.90625rem;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+
+  .edu__numeral {
+    margin-top: auto;
+    padding-top: 24px;
+    font-family: var(--font-display);
+    font-weight: 640;
+    font-stretch: 118%;
+    font-size: clamp(3.5rem, min(9vw, 13svh), 8.5rem);
+    line-height: 0.8;
+    letter-spacing: -0.04em;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--app);
+  }
+
+  /* ---------- Swipe: the cards stack inside the education card ---------- */
+  @media (max-width: 63.999rem) {
+    .edu {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .edu__card,
+    .edu__card:last-child {
+      padding: 16px 0;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .edu__card:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  /* ---------- Pinned: the cards light up in turn ---------- */
+  :global([data-pinned]) .edu {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  /*
+   * The cards share what the stage leaves under the head, their whole content inside it: on short
+   * viewports the spacing and the numeral shrink with the height (full size from 900px tall, smallest
+   * at the 700px pin floor), and on narrow ones the side padding with the width, so long titles wrap
+   * less (full from 1280px wide, smallest at 1024px).
+   */
+  :global([data-pinned]) .edu__card {
+    --edu-pad-x: clamp(16px, calc(28px - (1280px - 100vw) * 0.047), 28px);
+    padding: clamp(12px, calc(24px - (900px - 100svh) * 0.06), 24px) var(--edu-pad-x);
+    opacity: 0.36;
+    transition: opacity 0.5s var(--ease-out);
+  }
+
+  :global([data-pinned]) .edu__card:last-child {
+    padding-right: calc(var(--edu-pad-x) + var(--pin-safe-right));
+  }
+
+  :global([data-pinned]) .edu__title {
+    margin-top: clamp(12px, calc(22px - (900px - 100svh) * 0.05), 22px);
+  }
+
+  :global([data-pinned]) .edu__institution {
+    margin-top: clamp(6px, calc(10px - (900px - 100svh) * 0.02), 10px);
+  }
+
+  :global([data-pinned]) .edu__desc {
+    margin-top: clamp(8px, calc(12px - (900px - 100svh) * 0.02), 12px);
+  }
+
+  /* Never larger than the unpinned numeral: the height term only ever subtracts. */
+  :global([data-pinned]) .edu__numeral {
+    padding-top: clamp(8px, calc(24px - (900px - 100svh) * 0.08), 24px);
+    font-size: clamp(2.5rem, min(9vw, calc(13svh - max(0px, 900px - 100svh) * 0.25)), 8.5rem);
+    transition: color 0.5s linear;
+  }
+
+  :global([data-pinned]) .edu__card[data-state='past'] {
+    opacity: 0.62;
+  }
+
+  :global([data-pinned]) .edu__card[data-state='current'] {
+    opacity: 1;
+  }
+
+  :global([data-pinned]) .edu__card::before {
+    transition: transform 0.7s var(--ease-out);
+  }
+
+  :global([data-pinned]) .edu__card[data-state='current']::before {
+    transform: scaleX(1);
+  }
+
+  :global([data-pinned]) .edu__card[data-state='current'] .edu__numeral {
+    color: var(--app);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .edu__card,
+    .edu__card::before,
+    .edu__numeral {
+      transition: none;
+    }
+  }
+</style>

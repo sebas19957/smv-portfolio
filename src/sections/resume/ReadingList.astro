@@ -1,0 +1,209 @@
+---
+/**
+ * One job column read as a list: duties (a dash per line) or achievements (an outlined numeral per
+ * line, figures highlighted). Every line is in the DOM in every layout. While pinned, the list runs
+ * through a masked window and the reader (resume-reader.ts) marks the current line; elsewhere it is
+ * fully expanded.
+ */
+import { pad2 } from '../../i18n';
+import type { TextRun } from './reading-list';
+
+interface Props {
+  kind: 'duties' | 'achievements';
+  label: string;
+  items: readonly string[] | readonly (readonly TextRun[])[];
+  /** Column class from the panel. */
+  class?: string;
+}
+
+const { kind, label, items, class: className } = Astro.props;
+const list: readonly (string | readonly TextRun[])[] = items;
+const lines = list.map((item): readonly TextRun[] => (typeof item === 'string' ? [{ text: item, figure: null }] : item));
+const numbered = kind === 'achievements';
+---
+
+<section class:list={['reading', `reading--${kind}`, className]} data-list={kind}>
+  <header class="reading__head">
+    <h4 class="hud-label reading__label">{label}</h4>
+    <span class="hud-label reading__count" aria-hidden="true"><span class="reading__current"><b data-list-current>00</b> / </span>{pad2(lines.length)}</span>
+  </header>
+  <div class="reading__window" data-list-window>
+    <ol class="reading__track" data-list-track>
+      {
+        lines.map((runs, i) => (
+          <li class:list={['reading__item', numbered && 'reading__item--numbered']} data-list-item>
+            <span class="reading__text" data-list-text>
+              {numbered && <span class="reading__num" aria-hidden="true">{pad2(i + 1)}</span>}
+              <span class="reading__body">{runs.map((run) => (run.figure === null ? run.text : <b class="reading__figure"><span aria-hidden="true" data-figure={run.figure}>{run.text}</span><span class="sr-only">{run.text}</span></b>))}</span>
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  .reading {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .reading__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    color: var(--faint);
+  }
+
+  .reading__label,
+  .reading__count {
+    font-size: 10px;
+  }
+
+  .reading__count {
+    white-space: nowrap;
+  }
+
+  .reading__count b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* The "current / total" counter only means something while the pinned reader runs. */
+  .reading__current {
+    display: none;
+  }
+
+  .reading__track {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .reading__item {
+    position: relative;
+    font-size: 0.90625rem;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+
+  /* Duties hang off a 12px dash. */
+  .reading__text {
+    position: relative;
+    display: block;
+    padding-left: 24px;
+  }
+
+  .reading__text::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.78em;
+    width: 12px;
+    height: 1px;
+    background: var(--line-strong);
+    transform-origin: 0 50%;
+    transition:
+      transform 0.45s var(--ease-out),
+      background-color 0.3s linear;
+  }
+
+  .reading__item--numbered .reading__text {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr);
+    align-items: start;
+    padding-left: 0;
+  }
+
+  .reading__item--numbered .reading__text::before {
+    display: none;
+  }
+
+  .reading__num {
+    font-family: var(--font-display);
+    font-weight: 640;
+    font-stretch: 118%;
+    font-size: 1.625rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--app);
+  }
+
+  .reading__figure {
+    font-weight: 600;
+    color: var(--app-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Pinned: a masked window the reader moves the track through ---------- */
+  :global([data-pinned]) .reading__current {
+    display: inline;
+  }
+
+  /*
+   * The bottom fade is 64px from 900px tall up and eases to 32px at the 700px pinned minimum. The
+   * reader holds the last line about 22px under the window top there (READ_LEAD), so a 4-line last
+   * line still ends above the fade in the 155px window of a 1280×700 screen.
+   */
+  :global([data-pinned]) .reading__window {
+    --reading-fade-bottom: clamp(32px, 16svh - 80px, 64px);
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - var(--reading-fade-bottom)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - var(--reading-fade-bottom)), transparent 100%);
+  }
+
+  /*
+   * Top padding eases down on short viewports. The bottom padding matches the bottom fade: at the
+   * reader's last offset the track's end meets the window's, so a short last line stops at the fade.
+   */
+  :global([data-pinned]) .reading__track {
+    padding: clamp(8px, 2.5svh, 20px) 0 var(--reading-fade-bottom);
+  }
+
+  :global([data-pinned]) .reading__item {
+    opacity: 0.3;
+    transition: opacity 0.45s var(--ease-out);
+  }
+
+  :global([data-pinned]) .reading__item[data-state='past'] {
+    opacity: 0.56;
+  }
+
+  :global([data-pinned]) .reading__item[data-state='current'] {
+    opacity: 1;
+  }
+
+  :global([data-pinned]) .reading__item[data-state='current'] .reading__text::before {
+    background: var(--app);
+    transform: scale(1.5, 2);
+  }
+
+  :global([data-pinned]) .reading__num {
+    color: transparent;
+    -webkit-text-stroke: 1px var(--app-ink);
+    transition: color 0.3s linear;
+  }
+
+  :global([data-pinned]) .reading__item:is([data-state='past'], [data-state='current']) .reading__num {
+    color: var(--app);
+    -webkit-text-stroke-color: var(--app);
+  }
+
+  :global([data-pin-active]) .reading__track {
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reading__text::before,
+    .reading__item,
+    .reading__num {
+      transition: none;
+    }
+  }
+</style>

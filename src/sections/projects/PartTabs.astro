@@ -1,0 +1,135 @@
+---
+/**
+ * A product's part tabs (swipe and pinned layouts, JS only): each tab shows its number and label,
+ * plus the part's full title for screen readers, so repeated labels stay distinct. The server
+ * selects tab 0; the motion binds the keys and moves the indicator.
+ */
+import { pad2 } from '../../i18n';
+import type { ProductView } from './projects-view';
+
+interface Props {
+  product: ProductView;
+  /** The tablist's accessible name. */
+  label: string;
+}
+
+const { product, label } = Astro.props;
+---
+
+<div class="xv-tabs" data-xv-tabs role="tablist" aria-label={label}>
+  {
+    product.parts.map((part, k) => (
+      <button
+        type="button"
+        class:list={['xv-tab', `accent-${part.accent}`]}
+        data-xv-tab={k}
+        role="tab"
+        id={`xv-tab-${part.slug}`}
+        aria-controls={`xv-panel-${part.slug}`}
+        aria-selected={k === 0 ? 'true' : 'false'}
+        tabindex={k === 0 ? 0 : -1}
+        data-xv-label={part.label}
+      >
+        <span class="xv-tab__n">{pad2(k + 1)}</span>{' '}
+        <i class="xv-sq" aria-hidden="true" />
+        <span>{part.label}</span>{' '}
+        <span class="sr-only">{part.titleText}</span>
+      </button>
+    ))
+  }
+  <i class="xv-tabs__ind" data-xv-ind aria-hidden="true"></i>
+</div>
+
+<style>
+  .xv-tabs {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 18px;
+  }
+
+  /* Neighbours overlap by 1px, so every shared edge is a single hairline. */
+  .xv-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    margin: 0 -1px -1px 0;
+    padding: 0 11px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--muted);
+    transition:
+      color 250ms var(--ease-standard),
+      background-color 250ms var(--ease-standard);
+  }
+
+  .xv-tab:hover {
+    color: var(--ink);
+  }
+
+  .xv-tab__n {
+    color: var(--faint);
+  }
+
+  /* The full title is read as written: the tab's uppercase would make screen readers spell it out. */
+  .xv-tab .sr-only {
+    text-transform: none;
+  }
+
+  .xv-tab .xv-sq {
+    opacity: 0.35;
+    transition: opacity 250ms var(--ease-standard);
+  }
+
+  .xv-tab[aria-selected='true'] {
+    background: var(--bg-raised);
+    color: var(--ink-strong);
+  }
+
+  .xv-tab[aria-selected='true'] .xv-sq {
+    opacity: 1;
+  }
+
+  /* Placed and sized by the motion (a transform); hidden until then. */
+  .xv-tabs__ind {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 1;
+    width: 1px;
+    height: 2px;
+    transform-origin: 0 50%;
+    background: var(--app);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* No JS (or a bundle that never ran, preflight F12) lists every part: no tabs. */
+  :global(:is(html:not(.js-motion), html.motion-failsafe) .xv:not([data-pinned])) .xv-tabs {
+    display: none;
+  }
+
+  /* Static: every part is listed side by side. */
+  @media (min-width: 64rem) {
+    :global(.xv:not([data-pinned])) .xv-tabs {
+      display: none;
+    }
+  }
+
+  /* Fluid gaps (ProjectsSection, preflight F10). */
+  :global([data-pinned]) .xv-tabs {
+    margin-top: var(--xv-tabs-gap);
+  }
+
+  :global([data-pinned]) .xv-tab {
+    height: var(--xv-tab-h);
+    padding-inline: var(--xv-tab-pad);
+  }
+</style>

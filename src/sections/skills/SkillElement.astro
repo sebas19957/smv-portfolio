@@ -1,0 +1,133 @@
+---
+/**
+ * One element of the periodic table: the level as its "atomic number", the index, the official
+ * mark, the short name and a micro level bar. Sized in sheet units (`--u`, set by the layout that
+ * holds it), so the same cell draws on the scaled static sheet, the pinned camera sheet and the
+ * swipe cards' mini grids. Always decorative: its container is `aria-hidden` (the readable name and
+ * level live in the series lists).
+ */
+import { pad2 } from '../../i18n';
+import type { AccentKey } from '../../i18n/types';
+import BrandLogo from '../../shared/ui/BrandLogo.astro';
+import { resolveBrandIcon, type BrandIconRef } from '../../shared/ui/brand-icons';
+import type { Point } from './sheet-layout';
+
+interface Props {
+  /** 1-based position of the skill in the profile; `data-cell` links the cell to its list row. */
+  index: number;
+  short: string;
+  /** Proficiency, 0–100. */
+  level: number;
+  icon: BrandIconRef;
+  accent: AccentKey;
+  /** Top-left corner in sheet units; without it the cell flows. */
+  at?: Point;
+  class?: string;
+}
+
+const { index, short, level, icon, accent, at, class: className } = Astro.props;
+const style = [at && `--x: ${at.x}; --y: ${at.y};`, `--p: ${level / 100};`].filter(Boolean).join(' ');
+---
+
+<div class:list={['element', `accent-${accent}`, at && 'element--at', className]} style={style} data-cell={index} data-level={level}>
+  <span class="element__top">
+    <span class="element__z" data-cell-z>{String(level)}</span>
+    <span class="element__index">{pad2(index)}</span>
+  </span>
+  <BrandLogo icon={resolveBrandIcon(icon)} class="element__logo" />
+  <span class="font-display element__name">{short}</span>
+  <span class="element__bar"><span class="element__fill" data-cell-fill></span></span>
+</div>
+
+<style>
+  /* Drawn 113x129 on a 112x128 pitch, so neighbouring cells share one hairline. */
+  .element {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: calc(113 * var(--u));
+    height: calc(129 * var(--u));
+    padding: calc(10 * var(--u)) calc(10 * var(--u)) calc(11 * var(--u));
+    border: 1px solid var(--line-solid);
+    background: color-mix(in srgb, var(--app) 8%, var(--bg-raised));
+  }
+
+  .element--at {
+    position: absolute;
+    left: calc(var(--x) * var(--u));
+    top: calc(var(--y) * var(--u));
+  }
+
+  .element::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    right: -1px;
+    top: -1px;
+    height: 3px;
+    background: var(--app);
+  }
+
+  .element__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .element__z {
+    font: 650 calc(22 * var(--u)) / 1 var(--font-mono);
+    letter-spacing: -0.03em;
+    color: var(--app-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .element__index {
+    font: 500 calc(10 * var(--u)) / 1 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+
+  .element :global(.element__logo) {
+    margin: calc(9 * var(--u)) auto 0;
+    font-size: calc(29 * var(--u));
+  }
+
+  .element__name {
+    margin-top: auto;
+    overflow: hidden;
+    font-stretch: 106%;
+    font-size: calc(13 * var(--u));
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-strong);
+  }
+
+  .element__bar {
+    position: relative;
+    height: calc(6 * var(--u));
+    margin-top: calc(8 * var(--u));
+    background:
+      linear-gradient(var(--line-strong), var(--line-strong)) 0 100% / 100% 1px no-repeat,
+      linear-gradient(to right, var(--line-strong) 1px, transparent 1px) 0 100% / 25% calc(5 * var(--u)) repeat-x;
+  }
+
+  .element__fill {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--app);
+    transform-origin: 0 50%;
+    transform: scaleX(var(--p));
+  }
+
+  .element.is-hot {
+    z-index: 2;
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+</style>

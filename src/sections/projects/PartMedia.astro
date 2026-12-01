@@ -1,0 +1,145 @@
+---
+/**
+ * A part's flat media, in a 16:10 box (static and swipe layouts; the pinned layout shows plates
+ * instead): the stack's logos for backend parts, a phone frame for mobile screens, the cover for
+ * web parts, a placeholder when there is no image. Covers load lazily.
+ */
+import { Picture } from 'astro:assets';
+import MediaPlaceholder from '../../shared/ui/MediaPlaceholder.astro';
+import type { PartView } from './projects-view';
+import ProjectStackCover from './ProjectStackCover.astro';
+
+interface Props {
+  part: PartView;
+  imageSoon: string;
+}
+
+const { part, imageSoon } = Astro.props;
+
+/*
+ * Media framing. The cell is 16:10 with object-fit: cover, so a wider source (e.g. ~2.1:1
+ * screenshots) renders wider than the cell: the srcset is sized for that rendered width so the
+ * browser never upscales at DPR 1 or 2. Sources too small to cover the widest cell (≈640px in
+ * the 1–2 column layouts) at DPR 2 are framed with `contain`, capped at half their pixel size.
+ */
+/** Backend parts (APIs, workers) show the logos of their stack instead of any image. */
+const stackCover = part.kind === 'backend';
+const source = stackCover ? undefined : part.media.cover?.image;
+/** Phone screens sit in a small device frame instead of being cropped to the 16:10 cell. */
+const phone = part.kind === 'mobile' && Boolean(source);
+const MEDIA_RATIO = 16 / 10;
+const WIDEST_CELL = 640;
+const coverScale = source ? Math.max(1, source.width / source.height / MEDIA_RATIO) : 1;
+const fit = source && !phone ? source.width < Math.ceil(2 * WIDEST_CELL * coverScale) : false;
+const scale = coverScale.toFixed(3);
+const half = source ? Math.floor(source.width / 2) : 0;
+const mediaSizes = fit
+  ? `(min-width: 1280px) 320px, (min-width: 640px) min(50vw, ${half}px), min(100vw, ${half}px)`
+  : `(min-width: 1280px) ${Math.ceil(320 * coverScale)}px, (min-width: 640px) calc(50vw * ${scale}), calc(100vw * ${scale})`;
+const mediaWidths = source
+  ? [...new Set([320, 480, 640, 840, 1120, 1400, 1680].filter((w) => w < source.width).concat(source.width))]
+  : [];
+const mediaStyle =
+  source && fit
+    ? `--fit-w: ${half}px; --fit-h: ${Math.floor(source.height / 2)}px; --media-backdrop: ${part.coverBackdrop ?? 'var(--bg-sunken)'};`
+    : undefined;
+---
+
+<div class:list={['xv-media', fit && 'xv-media--fit', phone && 'xv-media--phone']} style={mediaStyle} data-xv-media>
+  {
+    stackCover ? (
+      <ProjectStackCover techs={part.logos} />
+    ) : source && phone ? (
+      <span class="xv-media__phone">
+        <Picture
+          src={source}
+          alt={part.coverAlt}
+          widths={[240, 360, 480, 720].filter((w) => w < source.width)}
+          sizes="(min-width: 1280px) 112px, (min-width: 640px) 18vw, 36vw"
+          formats={['avif', 'webp']}
+          fallbackFormat="webp"
+          quality={80}
+          loading="lazy"
+          decoding="async"
+          class="xv-media__img"
+        />
+      </span>
+    ) : source ? (
+      <Picture
+        src={source}
+        alt={part.coverAlt}
+        widths={mediaWidths}
+        width={source.width}
+        sizes={mediaSizes}
+        formats={['avif', 'webp']}
+        fallbackFormat="webp"
+        quality={78}
+        loading="lazy"
+        decoding="async"
+        class="xv-media__img"
+      />
+    ) : (
+      <MediaPlaceholder label={imageSoon} />
+    )
+  }
+</div>
+
+<style>
+  .xv-media {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--bg-sunken);
+  }
+
+  .xv-media :global(picture) {
+    position: absolute;
+    inset: 0;
+  }
+
+  .xv-media :global(.xv-media__img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .xv-media--fit {
+    background: var(--media-backdrop);
+  }
+
+  .xv-media--fit :global(picture) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .xv-media--fit :global(.xv-media__img) {
+    width: auto;
+    height: auto;
+    max-width: min(100%, var(--fit-w));
+    max-height: min(100%, var(--fit-h));
+    object-fit: contain;
+  }
+
+  /* Mobile covers: an ink-framed phone rising from the bottom edge on a tinted field. */
+  .xv-media--phone {
+    background: color-mix(in srgb, var(--app) 16%, var(--bg-sunken));
+  }
+
+  .xv-media__phone {
+    position: absolute;
+    left: 50%;
+    top: 11%;
+    width: 36%;
+    aspect-ratio: 9 / 19.5;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    transform: translateX(-50%);
+  }
+
+  .xv-media__phone :global(picture) {
+    inset: 2px;
+    overflow: hidden;
+  }
+</style>

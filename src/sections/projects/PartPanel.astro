@@ -1,0 +1,209 @@
+---
+/**
+ * One part of a product: its media, full title, summary, team note, chips, the "View details"
+ * sheet trigger and its links. A `div` (not a `section`, preflight F1) with an `id` that is never
+ * `project-<slug>`, so neither the nav observer nor a native fragment picks it up. It becomes a
+ * `tabpanel` only while the part tabs are bound.
+ */
+import Icon from '../../shared/ui/Icon.astro';
+import TechChip from '../../shared/ui/TechChip.astro';
+import PartMedia from './PartMedia.astro';
+import type { PartView } from './projects-view';
+
+interface Props {
+  part: PartView;
+  copy: {
+    technologies: string;
+    details: string;
+    imageSoon: string;
+    newTab: string;
+  };
+}
+
+const { part, copy } = Astro.props;
+const index = part.number - 1;
+---
+
+<div
+  class:list={['xv-panel', `accent-${part.accent}`]}
+  id={`xv-panel-${part.slug}`}
+  aria-labelledby={`xv-tab-${part.slug}`}
+  data-xv-panel={index}
+  data-xv-slug={part.slug}
+  data-xv-accent={part.accent}
+  data-xv-on={index === 0 ? '' : undefined}
+>
+  <PartMedia part={part} imageSoon={copy.imageSoon} />
+  <h4 class="xv-panel__title" data-xv-part-title>{part.title.base}<span class="accent-word">{part.title.accent}</span></h4>
+  <p class="xv-panel__summary" data-xv-summary>{part.summary}</p>
+  {
+    part.team && (
+      <p class="hud-label xv-panel__team" data-xv-team>
+        <Icon name="users" size={14} />
+        {part.team}
+      </p>
+    )
+  }
+  <p class="hud-label xv-panel__tech" data-xv-tech-label>{copy.technologies}</p>
+  <ul class="xv-panel__chips" data-xv-chips>
+    {
+      part.chips.map((chip) => (
+        <li>
+          <TechChip label={chip.label} tech={chip.tech} />
+        </li>
+      ))
+    }
+  </ul>
+  <div class="xv-panel__actions" data-xv-actions>
+    <button type="button" class="xv-details" data-project-open={part.slug} aria-haspopup="dialog">
+      <span class="xv-details__text">{copy.details}</span>
+      <span class="xv-details__arrow"><Icon name="arrow-up-right" size={14} /></span>
+    </button>
+    {
+      part.links.map((link) => (
+        <a class="hud-label xv-link" href={link.href} target="_blank" rel="noopener noreferrer">
+          {link.label}
+          <Icon name="arrow-up-right" size={14} />
+          <span class="sr-only">{copy.newTab}</span>
+        </a>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .xv-panel {
+    min-width: 0;
+  }
+
+  .xv-panel__title {
+    margin-top: 18px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .xv-panel__title .accent-word {
+    color: var(--app-ink);
+  }
+
+  .xv-panel__summary {
+    max-width: 40ch;
+    margin-top: 10px;
+    font-size: clamp(14.5px, 2.05svh, 16.5px);
+    line-height: 1.58;
+    color: var(--ink);
+  }
+
+  .xv-panel__team {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    color: var(--faint);
+  }
+
+  .xv-panel__tech {
+    margin-top: 20px;
+    color: var(--faint);
+  }
+
+  .xv-panel__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .xv-panel__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+    margin-top: 24px;
+  }
+
+  /* "View details": an ink block with a square arrow cell. */
+  .xv-details {
+    display: inline-flex;
+    align-items: stretch;
+    height: var(--xv-details-h, 46px);
+    background: var(--ink);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    transition: background-color 250ms var(--ease-standard);
+  }
+
+  .xv-details:hover {
+    background: var(--ink-strong);
+  }
+
+  .xv-details__text {
+    display: flex;
+    align-items: center;
+    padding: 0 18px 0 20px;
+  }
+
+  .xv-details__arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--xv-details-h, 46px);
+    overflow: hidden;
+    border-left: 1px solid color-mix(in srgb, var(--bg) 20%, transparent);
+  }
+
+  .xv-details__arrow :global(.icon) {
+    transition: transform 450ms var(--ease-out);
+  }
+
+  .xv-details:hover .xv-details__arrow :global(.icon) {
+    transform: translate(3px, -3px);
+  }
+
+  .xv-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    transition: color 150ms var(--ease-standard);
+  }
+
+  .xv-link:hover {
+    color: var(--ink);
+  }
+
+  /* Static: a deep link to a panel lands below the stuck section eyebrow (preflight F1). */
+  @media (min-width: 64rem) {
+    :global(.xv:not([data-pinned])) .xv-panel {
+      scroll-margin-top: var(--stuck-top);
+    }
+  }
+
+  /* Pinned: the plates stand in for the media; the info column has no room for the tech label. */
+  :global([data-pinned]) .xv-panel :global([data-xv-media]),
+  :global([data-pinned]) .xv-panel__tech {
+    display: none;
+  }
+
+  :global([data-pinned]) .xv-panel__title {
+    margin-top: 0;
+  }
+
+  /* Fluid gaps and button height (ProjectsSection, preflight F10). */
+  :global([data-pinned]) .xv-panel__chips {
+    margin-top: var(--xv-chips-gap);
+  }
+
+  :global([data-pinned]) .xv-panel__actions {
+    margin-top: var(--xv-actions-gap);
+  }
+</style>
