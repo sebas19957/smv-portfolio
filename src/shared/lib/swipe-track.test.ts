@@ -106,6 +106,15 @@ describe('bindSwipeTrack', () => {
     swipe.dispose();
   });
 
+  it('scrolls without smoothing when asked', () => {
+    const swipe = bindSwipeTrack(track, items, () => {});
+    swipe.scrollTo(1);
+    expect(track.scrollTo).toHaveBeenLastCalledWith({ left: 300, behavior: 'smooth' });
+    swipe.scrollTo(2, { immediate: true });
+    expect(track.scrollTo).toHaveBeenLastCalledWith({ left: 600, behavior: 'auto' });
+    swipe.dispose();
+  });
+
   it('re-measures when the track or a card resizes', () => {
     const swipe = bindSwipeTrack(track, items, () => {});
     expect(observed).toEqual([track, ...items]);

@@ -16,7 +16,8 @@ export function nearestIndex(position: number, offsets: readonly number[]): numb
 }
 
 export interface SwipeTrack {
-  scrollTo(index: number): void;
+  /** Scrolls to a card: smoothly, unless `immediate` or reduced motion. */
+  scrollTo(index: number, options?: { readonly immediate?: boolean }): void;
   readonly dispose: Dispose;
 }
 
@@ -79,9 +80,9 @@ export function bindSwipeTrack(
   track.addEventListener('scroll', onScroll, { passive: true });
 
   return {
-    scrollTo: (index) => {
+    scrollTo: (index, { immediate = false } = {}) => {
       if (offsets[index] === undefined) return;
-      track.scrollTo({ left: offsets[index], behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      track.scrollTo({ left: offsets[index], behavior: immediate || prefersReducedMotion() ? 'auto' : 'smooth' });
     },
     dispose: () => {
       track.removeEventListener('scroll', onScroll);
