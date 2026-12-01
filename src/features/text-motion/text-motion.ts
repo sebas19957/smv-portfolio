@@ -86,6 +86,11 @@ function splitReveal(el: HTMLElement, options: TextMotionOptions, recipe: SplitR
               : { trigger: el, start: 'top 85%', ...(recipe.scrub ? {} : { once: true }), ...trigger },
         });
         recipe.build(self, timeline);
+        // A timeline's trigger waits a tick before it measures. Measure it now, with the reveal
+        // built: a later `ScrollTrigger.create` force-refreshes waiting triggers, and several
+        // one-shot reveals already scrolled past (a deep link) then kill themselves in one pass,
+        // which GSAP's refresh loop cannot survive (it throws and every later refresh stalls).
+        timeline.scrollTrigger?.refresh();
         gsap.set(el, { opacity: 1 });
         current = timeline;
         return timeline;
