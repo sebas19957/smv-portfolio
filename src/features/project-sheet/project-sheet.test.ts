@@ -43,6 +43,11 @@ function stubFetch() {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * happy-dom queues a `hashchange` for `history.replaceState` (browsers never do): let it fire before
+ * the controller listens, so a test sees only the navigation it dispatches.
+ */
+const drainHashChange = flush;
 const click = (slug: string) => document.querySelector<HTMLElement>(`[data-project-open="${slug}"]`)!.click();
 const dialog = () => document.querySelector<HTMLDialogElement>('[data-project-sheet]')!;
 const mounted = () => dialog().querySelector<HTMLElement>('[data-detail-slug]')?.dataset.detailSlug;
@@ -155,5 +160,71 @@ describe('initProjectSheet', () => {
 
     expect(fetchStub).not.toHaveBeenCalled();
     expect(dialog().open).toBe(false);
+  });
+
+  // Characterization (preflight F21): the deep link already waited for `ready` before deep-link.ts.
+  it('waits for ready before opening a deep link', async () => {
+    window.history.replaceState(null, '', '/#project-mundial');
+    await drainHashChange();
+    const { calls } = stubFetch();
+    let release = () => {};
+    const ready = new Promise<void>((resolve) => (release = resolve));
+    const onNavigate = vi.fn();
+    dispose = initProjectSheet(null, ready, onNavigate);
+
+    await flush();
+    expect(calls).toHaveLength(0);
+
+    release();
+    await flush();
+    expect(calls.map((call) => call.url)).toEqual(['/project-sheets/lang-en/mundial/']);
+    // The load's own deep link is revealed by the caller's `ready`, not by the navigation hook.
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  describe('onNavigate (preflight F18)', () => {
+    it('reports a hash navigation to a project, and opens it', async () => {
+      window.history.replaceState(null, '', '/#project-mundial');
+      await drainHashChange();
+      const { calls } = stubFetch();
+      const onNavigate = vi.fn();
+      // `ready` never resolves: only the navigation below may open the sheet.
+      dispose = initProjectSheet(null, new Promise<void>(() => {}), onNavigate);
+
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('mundial');
+      expect(calls.map((call) => call.url)).toEqual(['/project-sheets/lang-en/mundial/']);
+    });
+
+    it('reports a related-part link inside the open sheet, and closing focuses that part on the page', async () => {
+      const { respond } = stubFetch();
+      const onNavigate = vi.fn();
+      dispose = initProjectSheet(null, Promise.resolve(), onNavigate);
+      click('daylo');
+      await respond(0, `${sheet('daylo')}<button type="button" class="detail__related" data-project-open="mundial">Mundial</button>`);
+      // Opening from the page's own trigger is no navigation: that product is already in view.
+      expect(onNavigate).not.toHaveBeenCalled();
+
+      dialog().querySelector<HTMLElement>('.detail__related')!.click();
+      await respond(1, sheet('mundial'));
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith('mundial');
+      expect(mounted()).toBe('mundial');
+
+      dialog().close();
+      expect(document.activeElement).toBe(document.querySelector('body > [data-project-open="mundial"]'));
+    });
+
+    it('is not called for a hash naming an unknown project', async () => {
+      window.history.replaceState(null, '', '/#project-unknown');
+      await drainHashChange();
+      stubFetch();
+      const onNavigate = vi.fn();
+      dispose = initProjectSheet(null, new Promise<void>(() => {}), onNavigate);
+
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,9 +1,9 @@
 import type Lenis from 'lenis';
 import { noop, type Dispose } from '../../shared/lib/dispose';
 import { prefersReducedMotion } from '../../shared/lib/motion';
+import { PROJECT_HASH_PREFIX, projectSlugFromHash } from './deep-link';
 import { afterLoadIdle, createSheetLoader } from './sheet-loader';
 
-const HASH_PREFIX = '#project-';
 const CLOSE_MS = 260;
 /** Quiet period after `load` before prefetching sheets: well clear of the hero entrance. */
 const PREFETCH_DELAY_MS = 2000;
@@ -15,11 +15,18 @@ const PREFETCH_DELAY_MS = 2000;
  *   one is instant; one requested before that opens as soon as it arrives (a failed request leaves
  *   the sheet closed and the next open retries; only the latest request ever opens);
  * - deep links `#project-<slug>` open once the page is ready and follow back/forward navigation;
+ * - `onNavigate` hears of every navigation to another project (back/forward, an edited hash, a
+ *   related-part link inside the open sheet) so the page can reveal that part behind the sheet;
+ *   closing then focuses that part's trigger on the page instead of the one that opened the sheet;
  * - the page is scroll-locked (Lenis stopped) while the sheet scrolls on its own;
  * - ESC / close button / backdrop click close it, focus returns to the trigger;
  * - images marked `data-lightbox` open in an in-sheet lightbox (arrows, ESC, buttons).
  */
-export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Promise.resolve()): Dispose {
+export function initProjectSheet(
+  lenis: Lenis | null,
+  ready: Promise<void> = Promise.resolve(),
+  onNavigate?: (slug: string) => void,
+): Dispose {
   const dialog = document.querySelector<HTMLDialogElement>('[data-project-sheet]');
   if (!dialog) return noop;
   const html = document.documentElement;
@@ -48,16 +55,22 @@ export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Pro
   let shotIndex = 0;
   /** Bumped by every open / close, so a sheet that arrives late only opens if still wanted. */
   let request = 0;
+  /** The last project reported to `onNavigate` while the sheet is up: the page shows that one. */
+  let followed: string | null = null;
 
   /** The project the URL hash names; `null` without one or for a malformed escape (`#project-%E0%A4%A`). */
-  const slugFromHash = () => {
-    if (!location.hash.startsWith(HASH_PREFIX)) return null;
-    try {
-      return decodeURIComponent(location.hash.slice(HASH_PREFIX.length));
-    } catch {
-      return null;
-    }
+  const slugFromHash = () => projectSlugFromHash(location.hash);
+
+  /** Reports a navigation to another project, so the page reveals it behind the sheet. */
+  const follow = (slug: string) => {
+    if (!onNavigate || !slugs.has(slug)) return;
+    followed = slug;
+    onNavigate(slug);
   };
+
+  /** The page's own trigger for `slug` (the related-part links inside the sheet excluded). */
+  const pageTrigger = (slug: string) =>
+    [...document.querySelectorAll<HTMLElement>('[data-project-open]')].find((el) => el.dataset.projectOpen === slug && !dialog.contains(el)) ?? null;
 
   const mount = (slug: string, template: HTMLTemplateElement) => {
     content.replaceChildren(template.content.cloneNode(true));
@@ -92,7 +105,7 @@ export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Pro
       html.classList.add('sheet-open');
       lenis?.stop();
     }
-    const url = `${location.pathname}${location.search}${HASH_PREFIX}${encodeURIComponent(slug)}`;
+    const url = `${location.pathname}${location.search}${PROJECT_HASH_PREFIX}${encodeURIComponent(slug)}`;
     if (history === 'push') {
       window.history.pushState({ projectSheet: slug }, '', url);
       pushedEntry = true;
@@ -130,7 +143,10 @@ export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Pro
         else window.history.replaceState(window.history.state, '', `${location.pathname}${location.search}`);
       }
       pushedEntry = false;
-      returnFocus?.focus({ preventScroll: true });
+      // After a navigation the page shows the followed project: focus its trigger, not one now hidden.
+      const focusTarget = (followed ? pageTrigger(followed) : null) ?? returnFocus;
+      followed = null;
+      focusTarget?.focus({ preventScroll: true });
       returnFocus = null;
     },
     { signal },
@@ -167,6 +183,9 @@ export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Pro
       event.preventDefault();
       event.stopPropagation();
       const slug = trigger.dataset.projectOpen ?? '';
+      // A trigger on the page opens its own, visible project; a related-part link in the sheet navigates.
+      if (!dialog.open) followed = null;
+      else if (slug !== current) follow(slug);
       open(slug, dialog.open ? 'replace' : 'push');
     },
     { signal, capture: true },
@@ -178,7 +197,10 @@ export function initProjectSheet(lenis: Lenis | null, ready: Promise<void> = Pro
     if (slug && slugs.has(slug)) {
       // Opened by navigation (typed hash, back/forward): closing should not walk history back.
       pushedEntry = false;
-      if (slug !== current) open(slug, 'none');
+      if (slug !== current) {
+        follow(slug);
+        open(slug, 'none');
+      }
     } else if (dialog.open) {
       pushedEntry = false;
       close();
